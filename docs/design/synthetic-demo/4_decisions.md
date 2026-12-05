@@ -1,3 +1,15 @@
+---
+title: Synthetic demo decisions
+owner: daniel
+created_date: 2026-10-27
+updated_date: 2026-10-27
+status: Draft
+feature: synthetic-demo
+doc_role: decisions
+type: design
+summary: Why the synthetic demo uses an ephemeral loopback inference fixture and native document and frame helpers, how rehearsal differs from hosted evidence, and how demo subprocesses are contained.
+---
+
 # Synthetic demo decisions
 
 ## Ephemeral inference fixture and Origin

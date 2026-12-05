@@ -1,7 +1,8 @@
 ---
 title: office — Decisions
 owner: daniel
-last_updated: 2026-11-07
+created_date: 2026-10-26
+updated_date: 2026-12-05
 last_validated: 2026-11-03
 status: Draft
 feature: office

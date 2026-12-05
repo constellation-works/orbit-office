@@ -1,3 +1,15 @@
+---
+title: Settings implementation decisions
+owner: daniel
+created_date: 2026-10-26
+updated_date: 2026-10-26
+status: Draft
+feature: settings
+doc_role: decisions
+type: design
+summary: How the Settings screens follow the gateway's shipped wire contract, run the direct Orbit secret subprocess and its lifecycle limit, and leave navigation to the integrator.
+---
+
 # Settings implementation decisions
 
 ## Follow the gateway's shipped wire contract
@@ -50,3 +62,28 @@ contract and adds its ID to contracts, but registration is owed by an integrator
 task. Browser validation mounts that same renderer in a fixture shell. This
 does not evidence reachability from the production navigation. Library settings
 are outside this Connections and API calls task.
+
+## Feature slug `settings` stays plural
+
+**Recorded:** 2026-12
+**Paths:** `docs/design/settings/`
+
+### Context
+
+`STD-06@5 §R1` asks for a lowercase, hyphenated, singular slug. This feature
+is named for the app's Settings screens, and `settings` is the tag its tasks
+and the design folder already carry. Renaming the slug retags every open task
+in the same change.
+
+### Decision
+
+The slug stays `settings`. This is a deviation from `STD-06@5 §R1` for the
+singular form only; every other part of the rule applies. Reconsider it when
+no open task carries the tag.
+
+### Consequences
+
+- The slug matches the product's screen name, so readers and the tracker use
+  one word.
+- Cost: this feature is the one slug that breaks the singular convention, so
+  a tool that derives a noun from the slug must special-case it.
