@@ -4,24 +4,20 @@ use crate::domain::metrics::timestamp;
 
 use super::helpers::invalid;
 
-/// The current session's thread identity, when the caller knows it. Both
-/// fields are optional: a brief without a project keeps the legacy
-/// single-conversation behaviour exactly.
+/// The current session's identity, when the caller knows it.
 #[derive(Clone, Debug, Default)]
 pub struct SessionContext {
     /// Current project (a repository name or a working-directory path; it is
     /// normalized to the repository name before comparison).
     pub project: Option<String>,
-    /// Current orchestrator (for example `claude` or `codex`), used to lead
-    /// with the current orchestrator's thread inside the current project.
-    /// It is the provider name conversation sources record, not a crew name.
+    /// Current orchestrator (for example `claude` or `codex`), as
+    /// conversation sources record it: the provider name, not a crew name.
     pub orchestrator: Option<String>,
-    /// The current instant (RFC 3339) from the Clock port; a global handoff
-    /// whose `until` is at or before it has expired. `None` never expires.
+    /// The current instant (RFC 3339) from the Clock port.
     pub now: Option<String>,
     /// Manual project choice (`brief.handoff: manual`, or `auto` with no
     /// single project): no project handoff and no `other_sessions`; the
-    /// `projects` section lists the projects that have a thread instead.
+    /// `projects` section lists the projects that have a handoff instead.
     pub manual: bool,
 }
 
@@ -81,10 +77,18 @@ pub fn stored_scope(text: &str) -> Result<Option<GlobalScope>> {
     }))
 }
 
-/// `other_sessions`-style cap for the `global` section: at most this many
-/// open global handoffs are listed, newest first.
-pub const GLOBAL_HANDOFFS_LIMIT: usize = 5;
-/// Cap for the `projects` section (projects with a handoff thread).
+/// The project the caller asked for, normalized; none in manual mode.
+pub(crate) fn scoped_project(context: &SessionContext) -> Option<String> {
+    if context.manual {
+        return None;
+    }
+    context
+        .project
+        .as_deref()
+        .and_then(|project| super::helpers::project_key(Some(project)))
+}
+
+/// Cap for the `projects` section (projects with a handoff).
 pub const PROJECTS_LIMIT: usize = 20;
 
 /// `other_sessions` window: only handoffs at most this many seconds older

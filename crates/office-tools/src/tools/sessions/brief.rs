@@ -2,9 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use office_core::domain::session::listing::{
-    HISTORY_PAGE_DEFAULT, HISTORY_PAGE_MAX, ListQuery, list,
-};
 use office_core::domain::session::{
     SessionContext, TaskInventory, agent_runs, agent_runs_external, assemble_for_session,
     assignment_project, handoffs, invalid, task_open, tasks,
@@ -32,12 +29,7 @@ pub(crate) const TOOL: Tool = Tool::built(
         "task",
         "session_start",
         "view",
-        "thread",
-        "include_closed",
-        "offset",
-        "limit",
         "id",
-        "legacy",
     ],
     run,
 );
@@ -96,19 +88,8 @@ enum View {
     List,
 }
 
-/// An optional boolean flag: absent or null is `false`.
-fn optional_flag(call: &Call<'_>, key: &str) -> Result<bool> {
-    match call.input.get(key) {
-        None | Some(Value::Null) => Ok(false),
-        Some(Value::Bool(value)) => Ok(*value),
-        Some(_) => Err(Error::InvalidArgument(format!(
-            "session-brief {key} must be a boolean"
-        ))),
-    }
-}
-
 /// `view`: `brief` (the default), `handoffs` (the `/handoff` command) or
-/// `list` (the web app's SCR feed; with `legacy: true`, the v1 handoff list).
+/// `list` (the SCR cards feed).
 fn view(call: &Call<'_>) -> Result<View> {
     match call.input.get("view") {
         None | Some(Value::Null) => Ok(View::Brief),
@@ -119,54 +100,6 @@ fn view(call: &Call<'_>) -> Result<View> {
             "session-brief view must be brief, handoffs or list".into(),
         )),
     }
-}
-
-/// An optional non-negative integer no larger than `max`.
-fn optional_count(call: &Call<'_>, key: &str, max: usize) -> Result<Option<usize>> {
-    match call.input.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => value
-            .as_u64()
-            .and_then(|n| usize::try_from(n).ok())
-            .filter(|n| *n <= max)
-            .map(Some)
-            .ok_or_else(|| {
-                Error::InvalidArgument(format!(
-                    "session-brief {key} must be an integer from 0 to {max}"
-                ))
-            }),
-    }
-}
-
-/// Largest `offset` the list view accepts.
-const OFFSET_MAX: usize = 100_000;
-
-/// The `view: list` request: filters narrow `history`; paging bounds it.
-fn list_query(call: &Call<'_>, context: &SessionContext) -> Result<ListQuery> {
-    let include_closed = match call.input.get("include_closed") {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(value)) => *value,
-        Some(_) => {
-            return Err(Error::InvalidArgument(
-                "session-brief include_closed must be a boolean".into(),
-            ));
-        }
-    };
-    let limit = optional_count(call, "limit", HISTORY_PAGE_MAX)?.unwrap_or(HISTORY_PAGE_DEFAULT);
-    if limit == 0 {
-        return Err(Error::InvalidArgument(format!(
-            "session-brief limit must be an integer from 1 to {HISTORY_PAGE_MAX}"
-        )));
-    }
-    Ok(ListQuery {
-        project: context.project.clone(),
-        orchestrator: context.orchestrator.clone(),
-        thread: optional_context(call, "thread")?,
-        include_closed,
-        offset: optional_count(call, "offset", OFFSET_MAX)?.unwrap_or(0),
-        limit,
-        now: context.now.clone(),
-    })
 }
 
 fn library_changed() -> Error {
@@ -251,58 +184,30 @@ fn run(call: &Call<'_>) -> Result<Value> {
             "session-brief view handoffs or list cannot be combined with session_start".into(),
         ));
     }
-    let legacy = optional_flag(call, "legacy")?;
     let scr_id = optional_context(call, "id")?;
-    let list_keys = ["thread", "include_closed", "offset", "limit"];
-    if view != View::List && list_keys.iter().any(|key| call.input.contains_key(*key)) {
+    if view != View::List && scr_id.is_some() {
         return Err(Error::InvalidArgument(
-            "session-brief thread, include_closed, offset and limit require view list".into(),
+            "session-brief id requires view list".into(),
         ));
     }
-    if view != View::List && (legacy || scr_id.is_some()) {
-        return Err(Error::InvalidArgument(
-            "session-brief id and legacy require view list".into(),
-        ));
-    }
-    if view == View::List && legacy && scr_id.is_some() {
-        return Err(Error::InvalidArgument(
-            "session-brief id names one SCR and cannot be combined with legacy".into(),
-        ));
-    }
-    // The cards feed has no filters or paging: those keys narrow only the
-    // legacy list, so without `legacy: true` they are refused, never ignored.
-    let legacy_only = [
-        "project",
-        "orchestrator",
-        "thread",
-        "include_closed",
-        "offset",
-        "limit",
-    ];
+    // The cards feed has no filters or paging: project and orchestrator
+    // name a brief scope, so with view list they are refused, never ignored.
     if view == View::List
-        && !legacy
-        && legacy_only
+        && ["project", "orchestrator"]
             .iter()
             .any(|key| call.input.get(*key).is_some_and(|value| !value.is_null()))
     {
         return Err(Error::InvalidArgument(
-            "session-brief view list filters and paging require legacy true".into(),
+            "session-brief view list takes no project or orchestrator".into(),
         ));
     }
-    let query = match view {
-        View::List if legacy => Some(list_query(call, &context)?),
-        View::List | View::Brief | View::Handoffs => None,
-    };
     let library = &call.ports.library;
     let head = library.head_commit()?;
     let sources = library.source_documents()?;
-    // The brief and handoffs views read v2 SCRs as handoffs, and so does the
-    // list view's cards feed; only the legacy list reads no SCR files.
-    let scr_files = match view {
-        View::List if legacy => Vec::new(),
-        View::List | View::Brief | View::Handoffs => library.scribe_files()?,
-    };
-    if view == View::List && !legacy {
+    // Every view reads v2 SCRs: the brief and handoffs views as handoffs,
+    // the list view as the cards feed.
+    let scr_files = library.scribe_files()?;
+    if view == View::List {
         let settings = library.settings()?;
         let private = settings
             .sensitivity
@@ -316,10 +221,7 @@ fn run(call: &Call<'_>) -> Result<Value> {
         return Ok(cards);
     }
     if view != View::Brief {
-        let brief = match &query {
-            Some(query) => list(&sources, query)?,
-            None => handoffs(&sources, &scr_files, &context)?,
-        };
+        let brief = handoffs(&scr_files, &context)?;
         if library.head_commit()? != head {
             return Err(library_changed());
         }
@@ -339,7 +241,7 @@ fn run(call: &Call<'_>) -> Result<Value> {
                     && let Some(task) = task.as_deref()
                     && assignment_open(call, task)
                 {
-                    context.project = assignment_project(&sources, &scr_files, task)?;
+                    context.project = assignment_project(&scr_files, task)?;
                 }
                 context.manual = context.project.is_none();
             }

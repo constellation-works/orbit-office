@@ -98,7 +98,6 @@ fn task_item(row: &Value, at: &str, status: &str, workspace: Option<&str>) -> Re
         by: None,
         structured_handoff: None,
         legacy: None,
-        listing: None,
     })
 }
 

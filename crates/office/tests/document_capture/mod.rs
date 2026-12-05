@@ -382,7 +382,7 @@ fn capture_tags_round_trip_into_search_and_reindex_without_metadata_injection() 
     assert_eq!(found["output"]["count"], 1, "{found}");
     let conversation = env.tool("office.capture", json!({"kind": "conversation", "title": "Onboarding session", "tags": ["bootstrap:first"], "entries": [{"kind": "fact", "text": "Initial handbook."}]}));
     let before = show(&env, &conversation, None);
-    let appended = env.tool("office.capture", json!({"append_to": conversation["output"]["id"], "tags": ["bootstrap:second"], "entries": [{"kind": "handoff", "text": "Continue handbook."}]}));
+    let appended = env.tool("office.capture", json!({"append_to": conversation["output"]["id"], "tags": ["bootstrap:second"], "entries": [{"kind": "fact", "text": "Continue handbook."}]}));
     let after = show(&env, &appended, None);
     assert!(
         after["output"]["body"]

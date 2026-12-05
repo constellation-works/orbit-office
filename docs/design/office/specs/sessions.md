@@ -1,8 +1,8 @@
 ---
 type: design
 summary: "Spec: session continuity — the deterministic session brief, the append-only decision log, and the daily digest routine"
-last_validated: 2026-11-03
-last_updated: 2026-11-03
+last_validated: 2026-12-05
+last_updated: 2026-12-05
 ---
 
 # Spec: Session continuity
@@ -16,15 +16,15 @@ is the cheapest mechanism that can do its job
 | Piece | Written by | When | Model |
 |---|---|---|---|
 | **Decision log** | transcript extractor, through `office.capture` | SessionEnd; on [live capture](#live-capture), every few turns; sweep recovers misses | configured low-complexity pool |
-| **Handoff** | the agent, as `handoff` entries in that log; or the latest SCR file ([below](#legacy-scr-files-as-handoffs)) | refreshed whenever the plan changes | none |
+| **Handoff** | the latest SCR file ([below](#legacy-scr-files-as-handoffs)) | rewritten by each scribe pass | none |
 | **Session brief** | `office.session-brief`, computed on demand | at session start | none |
 | **Daily digest** | `office.digest`, from the `office-daily-digest` routine | once a day | one Muse Spark call |
 | **Digest since a meeting** | `office.source-digest` (the app) or `office.digest` with `source` (`orbit tool run`) | on demand | none |
 
 The handoff is never left to the end of a session, which often ends with
-the terminal simply closing. The agent rewrites it whenever the plan
-changes, so the latest one is always current. A session that ends abruptly
-retains its last handoff. The recovery sweep extracts its available transcript;
+the terminal simply closing. Each scribe pass rewrites its SCR, so the
+latest one is always current. A session that ends abruptly retains its
+last SCR. The recovery sweep extracts its available transcript;
 until extraction finishes, the brief has the existing evidence, not a promise
 that the last session has already been processed.
 
@@ -52,31 +52,23 @@ unchanged by the removal.
   its text is `<title> (<updated>)`, then `Summary:` (keeping the
   `(scribe)` marker), `Goals:`, `Outcome and Blockers:` and `Next:`, each
   a `- ` list (`- None recorded.` when empty). The `global` section is
-  the latest global SCR first, then the open legacy global handoffs
-  marked `legacy`, newest first, at most five items in all; a legacy
-  global the handoff cites by anchor is always listed, exactly once. In
-  manual output the `projects` section lists the latest SCR per project
-  (its link and time are the SCR's path and `updated`), and a project
-  with no SCR keeps its legacy thread item; newest first, at most 20.
-  `other_sessions` is the other SCRs in the same project updated within
-  seven days of that project's newest SCR (concurrent sessions in one
-  project fork the `previous` chain, and this section keeps the sibling
-  visible), at most five. A scope with no SCR — a project, or global when
-  no global SCR exists — keeps its legacy behaviour below, and a
-  structured legacy entry renders unchanged; `office.capture` still
-  accepts `handoff` entries (text and structured). With no project and no
-  manual mode, the newest project SCR overall leads, else the legacy
-  single-conversation lead. The assignment fallback (`brief.handoff:
-  auto`) is the project of the newest SCR whose Next cites the task, else
-  the legacy thread's. The `view: list` SCR cards are built
-  ([Handoff list](#handoff-list)).
+  the latest global SCR alone. In manual output the `projects` section
+  lists the latest SCR per project (its link and time are the SCR's path
+  and `updated`); newest first, at most 20. `other_sessions` is the
+  other SCRs in the same project updated within seven days of that
+  project's newest SCR (concurrent sessions in one project fork the
+  `previous` chain, and this section keeps the sibling visible), at most
+  five. With no project and no manual mode, the newest project SCR
+  overall leads. The assignment fallback (`brief.handoff: auto`) is the
+  project of the newest SCR whose Next cites the task. The `view: list`
+  SCR cards are built ([Handoff list](#handoff-list)).
 - **No thread key.** One SCR handoff per project replaces [ORB-21060]'s
   thread per project, orchestrator and cited assignment. Two concurrent
   sessions in one project show as the handoff plus an `other_sessions`
   item.
-- **Sessions without an SCR** fall back to the legacy handoff entries
-  below. A headless on-call orchestrator records its state on its
-  assignment task, and the brief's Agents working on already lists it.
+- **Sessions without an SCR** have no handoff. A headless on-call
+  orchestrator records its state on its assignment task, and the brief's
+  Agents working on already lists it.
 - **Read surface.** `view: handoffs` reads only the Library.
 
 ## Decision log
@@ -84,9 +76,8 @@ unchanged by the removal.
 One `conversation` source per orchestrator session ([library.md](./library.md#sources)).
 
 - **Opened** by `office.capture` with `session_transcript_path` and `session_id`.
-  The session-end extractor adds evidence to that same source. The orchestrator
-  may open it earlier when writing a rolling handoff, then append handoffs with
-  `append_to: <source-id>`. Legacy manual sources still work unchanged.
+  The session-end extractor adds evidence to that same source. Legacy manual
+  sources still work unchanged.
 - **Append-only.** Entries are added, never edited or removed. Each append
   is one Library commit. Changed transcripts append new evidence and preserve
   prior lines and anchors; they also bump version and snapshot the previous
@@ -114,131 +105,28 @@ One `conversation` source per orchestrator session ([library.md](./library.md#so
 
 ### Handoff
 
-> Where a scope has an SCR file, its latest SCR is the handoff
-> ([Legacy SCR files as handoffs](#legacy-scr-files-as-handoffs)); this
-> section applies to scopes with no SCR. Capture accepts these entries.
+Retired at the end of the scribe v2 compatibility window ([ORB-21123]).
+The latest SCR per scope is the handoff ([Legacy SCR files as
+handoffs](#legacy-scr-files-as-handoffs)); there is no log-entry handoff.
 
-The handoff is the agent's note to its next session: what it was about to
-do, what the user is waiting on it for, and the context the structured state
-cannot show (why something is paused, what the user prefers next). It is a
-`handoff` entry in the decision log, one line, citing entries and tasks by
-anchor and id.
-
-- **Rolling.** The agent appends a new `handoff` entry whenever the plan
-  changes: after a decision that changes next steps, after filing or
-  finishing work, and when the user signals they are done. The newest
-  `handoff` entry supersedes earlier ones in its own thread; nothing is
-  edited.
-- **Per thread.** A handoff belongs to a thread, not to the whole Library.
-  The thread key is the first Orbit task id the handoff cites (an `ORB-`,
-  `DANI-` or `ORBA-` id, used directly, without checking the task's type);
-  a handoff that cites no task id belongs to its conversation's thread,
-  keyed by the conversation's normalized `project` (a working-directory
-  path names its repository) plus its `orchestrator`. Each thread keeps
-  only its newest handoff, so orchestrators sharing one Library no longer
-  displace each other.
-- **Read first.** The next session's brief puts its own thread's newest
-  handoff at the top (below), so the agent picks up the thread in its own
-  words before reading the computed state.
-- **Never the only record.** The brief does not depend on it: with no
-  handoff, it still returns the computed sections.
-- **Orchestrator is the provider name.** Thread matching compares the
-  conversation's `orchestrator` frontmatter, which the transcript adapter
-  writes as the provider (`claude`), with the caller's `orchestrator`; the
-  SessionStart hook therefore passes `claude`, not a crew name (opus, sol,
-  …). Neither the transcript nor the hook knows the crew, so a crew name
-  would match no source. Work that needs one thread per crew or per task
-  cites its assignment id, which keys the thread instead ([ORB-21063]).
-
-
-#### Structured handoff contract
-
-Write `{kind:"handoff", structured_handoff:{...}}` instead of `text`.
-The old text keys remain accepted; existing one-line entries render unchanged
-with `legacy:true` (and `/handoff` labels them `(legacy)`). A structured entry
-cannot also supply text, correction or by. `scope` and `until` work as before.
-
-The brief and `/handoff` render these fields in this order:
-
-| Field | Meaning | Budget (Unicode characters) |
-|---|---|---|
-| `objective` | Goal and complete assignment task id; required | 500 |
-| `next` | Immediate action, acceptance checks, evidence location and blockers; required | 1000 |
-| `authorization` | Owner of the next step, what Daniel already authorized, and constraints | 1000 |
-| `observations` | Live facts as `{text, observed_at, recheck}` | 2000 total, including timestamps and rechecks |
-| `evidence` | Specific task, comment, PR or report links/references | 2000 total |
-
-Optional fields default to empty; the display says when none was recorded.
-Do not infer consent or invent observation times. Every observation requires a
-nonempty `text`, RFC 3339 `observed_at` with an offset, and nonempty `recheck`.
-Keep completed work only when it affects the next decision; its full history
-belongs on the assignment task. Use plain sentences and complete task ids,
-with linked PRs instead of compressed numbers.
-
-Capture refuses unknown fields, credentials, control characters, empty required
-fields (`handoff_required_field`), incomplete task references
-(`handoff_task_id_incomplete`), missing observation times
-(`handoff_observed_at_required`), invalid times (`handoff_observed_at_invalid`),
-and any over-budget field (`handoff_budget_exceeded`). Missing an assignment id
-in the objective is `handoff_assignment_required`; malformed shapes are
-`handoff_structure_invalid`. Bare numeric tokens of four or more digits, and
-bare numbers after task/tasks/assignment labels, are ambiguous and refused.
-Use complete task ids, links, timestamps, versions or numbers with units for
-other quantities. The validator cannot determine the semantics of every number.
-All strings must be single-line text. The structured object is stored as compact
-JSON after `(structured)` on one physical log line, retaining `#L<n>` anchors;
-global and scribe markers precede it. The brief exposes `structured_handoff`
-alongside the ordered rendered `text`, keeping timestamps and evidence links.
-
-Good example (replace angle-bracket placeholders before capture):
-
-```json
-{"append_to":"<source-id>","entries":[{"kind":"handoff","structured_handoff":{"objective":"Finish the repair for ORB-<id>.","next":"Run the acceptance checks on the repair and read its report before requesting publication. Waiting on the report.","authorization":"The orchestrator owns the repair. Daniel authorized edits and checks; publication requires his approval.","observations":[{"text":"Two workers were active.","observed_at":"2026-11-01T10:00:00Z","recheck":"Recheck worker state before dispatch."}],"evidence":["orbit://task/ORB-<id>","https://github.com/<owner>/<repo>/pull/<number>#issuecomment-<comment>"]}}]}
-```
-
-Bad example (bare task numbers and an observation with no timestamp):
-
-```json
-{"append_to":"<source-id>","entries":[{"kind":"handoff","structured_handoff":{"objective":"Finish the repair for ORB-<id>.","next":"Repair task 12345/67890 next.","observations":[{"text":"Workers active.","recheck":"Before dispatch."}]}}]}
-```
-
-This is refused, not saved as an opaque line. Restore the complete task ids
-and record when the live fact was observed before resubmitting.
-
-#### Scopes
-
-A handoff is project-scoped (the thread rules above) unless its writer
-declares `scope: global` in `office.capture`:
-
-```json
-{"append_to":"<source-id>","entries":[{"kind":"handoff","text":"Orbit 0.9 drains need --resume after a host restart.","scope":"global","until":"2026-11-08T00:00:00Z"}]}
-```
-
-- **Explicit, never inferred.** The scope is stored as a marker leading the
-  entry text, `handoff: (global) <text>` or `handoff: (global until
-  <until>) <text>` (the log grammar keeps one kind token per entry, as for
-  the [scribe handoff](#scribe-handoff)). Capture writes the marker only
-  for `scope: global` and refuses a handoff whose text starts with
-  `(global)` or `(global until ` without it, including the string form.
-  `scope` applies to `handoff` entries only (`project` is the default and
-  accepted); `until` needs `scope: global` and must be an RFC 3339 time
-  after the capture time. The scope is read from the original entry, so a
-  later correction cannot change it.
-- **Open until expired or closed.** A global handoff is open until its
-  `until` is at or before the brief's current time (the Clock port), or a
-  `resolved` entry recorded at or after it cites it: by its full
-  `<source-id>#L<n>` from any conversation, or by `#L<n>` later in its own
-  source (a whole-token citation anywhere in the text; `#L30` does not cite
-  `#L3`). Expired and closed globals are left out of every brief. Globals
-  never displace each other.
-- **Separate from threads.** A global never becomes a thread's handoff,
-  never appears in `other_sessions`, and never replaces a project handoff;
-  project handoffs keep the newest-in-thread rule.
-- **Merged into every brief.** The brief puts the project thread's handoff
-  first, then a `global` section of the open globals, newest first, capped
-  at five (`total` counts every open global, `truncated` reports the cap). A
-  global the project handoff cites by anchor is always listed, exactly once,
-  even past the cap.
+- **Capture refuses new entries.** `office.capture` refuses every
+  `handoff` entry — plain text, structured (`structured_handoff`), the
+  `"<kind>: <text>"` string form and `entry_kind` — with the typed
+  Library error `handoff_retired`, and writes nothing. `scope: global`
+  survives only as a usage error on other kinds.
+- **Stored entries are evidence only.** `handoff` lines already in a
+  conversation source (including `(structured)` and `(global …)` ones)
+  stay in the file, keep their `#L<n>` anchors, and still read through
+  `office.source-show`, search and corrections. No brief section
+  projects them: `handoff`, `global`, `projects` and `other_sessions`
+  come from SCRs alone, so a scope with no SCR has no handoff.
+- **Structured payloads still decode on read.** The stored
+  `(structured) {…}` shape keeps its field order (`objective`, `next`,
+  `authorization`, `observations`, `evidence`) when a stored entry is
+  rendered as evidence; malformed stored payloads still refuse the read
+  that decodes them. The write-side budgets and refusal codes
+  (`handoff_required_field` and friends) no longer apply, because the
+  write itself is refused first.
 
 #### Choosing the project
 
@@ -255,19 +143,18 @@ project it names.
   the session (`ORBIT_ACTIVE_TASK_ID`, else `ORBIT_TASK_ID`), the caller's
   assignment as `task`. Office asks `orbit.task.show` whether that task is
   open; when it is, the project is the one recorded by the newest SCR
-  whose Next cites it, else the newest conversation whose legacy project
-  handoff cites it (Orbit's task record carries no workspace path, so the
-  Library is where its workspace is known). Any failure or no such SCR or
-  thread falls back to the manual output.
+  whose Next cites it (Orbit's task record carries no workspace path, so
+  the Library is where its workspace is known). Any failure or no such
+  SCR falls back to the manual output.
   With neither a project nor a task the brief is the manual output too.
 - **`manual`.** The hook's brief has no `handoff` and no `other_sessions`;
   it carries the `global` section and a `projects` section listing every
-  project with a handoff thread, newest first (at most 20). Since and Last
-  session are those of the newest conversation overall.
+  project with an SCR, newest first (at most 20). Since and Last session
+  are those of the newest conversation overall.
 - **`/handoff <project>`** (Claude Code, both modes, also mid-session)
-  returns that project's handoff then the open globals; `/handoff` alone
-  returns the globals and the projects. It calls `office.session-brief` with
-  `view: handoffs`, which reads only the Library.
+  returns that project's handoff then the global SCR; `/handoff` alone
+  returns the global SCR and the projects. It calls `office.session-brief`
+  with `view: handoffs`, which reads only the Library.
 
 ## Transcript extraction
 
@@ -587,8 +474,8 @@ Retired ([ORB-21122]). `office.capture` drops an offered
 the rules page sets `scribe.handoff`, and the conversation preview reports
 `rules.handoff: false`. A page that still sets the flag stays valid.
 Handoffs it wrote earlier (`handoff: (scribe) (structured) <compact
-JSON>`, model-authored, so marked) stay readable, and the brief keeps
-their leading `(scribe)` marker.
+JSON>`, model-authored, so marked) stay readable as evidence; no brief
+section renders them ([Handoff](#handoff)).
 
 ### Providers and limits
 
@@ -612,39 +499,20 @@ always current and cannot invent anything:
   ([Legacy SCR files as handoffs](#legacy-scr-files-as-handoffs)): the SCR id and
   path as the item's id and link, `updated` as its time, and the title,
   Summary (with the `(scribe)` marker), Goals, Outcome and Blockers and
-  Next sections as its text. A project with no SCR keeps the legacy
-  choice: the newest `handoff` entry of the current session's thread
-  (see [Per thread](#handoff)), with its time; structured fields render
-  in the order above, historical one-line notes keep their text and
-  `legacy:true`, and a [scribe handoff](#scribe-handoff) keeps its
-  leading `(scribe)` marker. The legacy thread is the caller's project,
-  preferring threads whose conversation's `orchestrator` matches the
-  caller's. An older conversation in the project is used when the newest
-  one in the project wrote no handoff. Absent when the project has
-  neither an SCR nor a legacy handoff, and in manual output (below).
-  Global-scoped items are never chosen here.
-- **Global:** the latest global SCR first (rendered as above), then the
-  open legacy [global handoffs](#scopes) during the window, rendered
-  with their `(global …)` marker and marked `legacy`, newest first, at
-  most five items in all; one the handoff cites by anchor is always
-  listed once, and `total` counts the global SCR and every open legacy
-  global. Present in every brief while either exists.
+  Next sections as its text. Absent when the project has no SCR, and in
+  manual output (below).
+- **Global:** the latest global SCR (rendered as above). Present in
+  every brief while one exists.
 - **Projects:** only in manual output ([Choosing the
-  project](#choosing-the-project)): one item per project with a handoff
+  project](#choosing-the-project)): one item per project with an SCR
   (`id` and `text` name it; `link` and `time` are its latest SCR's path
-  and `updated`, or its newest legacy handoff's when it has no SCR),
-  newest first, at most 20.
-- **Other sessions:** when the project has SCRs, one item per other SCR
-  in that project updated within seven days of its newest SCR, newest
-  first, rendered as the handoff is; when it has none, one item per
-  other legacy thread with a handoff — the same cited handoff item, so
-  its `time` gives its age and its text carries any assignment id it
-  cites — newest first, only handoffs no more than seven days older than
-  the newest conversation source in the Library. At most five items are
-  returned either way; `total` counts those inside the window and
-  `truncated` reports the cap. Absent when no other recent session has
-  one, and absent entirely when the brief is requested without a
-  project.
+  and `updated`), newest first, at most 20.
+- **Other sessions:** one item per other SCR in that project updated
+  within seven days of its newest SCR, newest first, rendered as the
+  handoff is. At most five items are returned; `total` counts those
+  inside the window and `truncated` reports the cap. Absent when no
+  other recent session has one, and absent entirely when the brief is
+  requested without a project.
 - **Since:** the time the newest conversation source in the current
   project was appended to (the newest conversation overall when no
   project is given); the waiting/working cut-off is measured from it.
@@ -675,10 +543,8 @@ applies `brief.handoff`), `task` (the caller's assignment id, only with
 `session_start`) and `view` (`brief`, the default, or `handoffs`, which
 returns only Handoff, Global and Projects, reads no Orbit task, and cannot
 be combined with `session_start`). With no `project` and no
-`session_start` the newest project SCR overall leads; with no project
-SCR the output is the pre-per-thread output plus Global: the globally
-newest conversation's newest project-scoped handoff leads. Either way
-there is no `other_sessions` section. It returns `sections` in the order
+`session_start` the newest project SCR overall leads (no SCR, no
+handoff section). Either way there is no `other_sessions` section. It returns `sections` in the order
 above, with stable `kind` tokens (`handoff`, `global`, `projects`,
 `other_sessions`, `since`, `waiting_on_you`, `agents_working_on`,
 `workspace_unavailable`, `open_questions`, `last_session`,
@@ -724,7 +590,7 @@ state cannot appear empty.
 ### Handoff list
 
 Built ([ORB-21120], reworking [ORB-21075]). `office.session-brief` with
-`view: list` is a read-only list of handoffs. The web app's Scribe tab
+`view: list` is the read-only SCR cards feed. The web app's Scribe tab
 and Today's Handoffs section, which read it, were removed with the scribe;
 the contract is kept for other clients. It reads only the Library (no
 Orbit task reads, no model call).
@@ -743,43 +609,13 @@ Orbit task reads, no model call).
   when that file is gone). Walking `previous` ids is the only way to
   reach an older SCR; there is no history list. An unknown id is
   `scribe_scr_not_found`.
-- **Legacy (`legacy: true`).** The v1 list below stays available as
-  `view: list` with `legacy: true`. The legacy filters and paging (`project`,
-  `orchestrator`, `thread`, `include_closed`, `offset`, `limit`) require
-  `legacy: true` and are refused without it, as are `id` with `legacy`
-  and either new key without `view: list`.
-
-The legacy list returns exactly three sections, each always present;
-every item carries `listing` (scope, thread, project, orchestrator,
-cited assignment, session id, source title, `superseded`, `state`,
-`until`, `resolved_by`, `withheld`).
-
-- **`threads` (Current):** each thread's current handoff, the one the brief
-  would show for it (see [Per thread](#handoff)), newest first, capped at
-  200. A thread is open until a `resolved` entry closes its current
-  handoff by the rule globals use: recorded at or after it and citing its
-  full `<source-id>#L<n>` from any conversation, or its `#L<n>` later in its
-  own source. A closed thread leaves Current and stays in History, marked
-  `resolved`; a newer handoff in the thread reopens it.
-- **`global`:** open global handoffs, newest first, capped at 200. With
-  `include_closed: true`, expired (`until` at or before the Clock port's
-  now) and resolved ones too, each with its `state`, and `resolved_by`
-  naming the earliest `resolved` entry that closed it.
-- **`history`:** every project-scoped handoff, newest first, `superseded`
-  when it is not its thread's current handoff (a newer one in its thread,
-  or in its own conversation). `project` (normalized), `orchestrator` and
-  `thread` (a `listing.thread` value) filter it; `offset` (0 to 100000) and
-  `limit` (1 to 100, default 50) page it. `total` counts every match,
-  `truncated` means more follow the page, and `offset` echoes the page's
-  start. Filters and paging apply to `history` only.
-- **Private sources.** Items from a `sensitivity: private` conversation keep
-  their anchors, time, cited task id, thread, project, orchestrator and
-  session id as references, with empty `text` and `source_title`, no
-  structured fields, and `withheld: true`; a private resolving entry's text
-  is null. The brief itself is unchanged.
-- The list keys (`thread`, `include_closed`, `offset`, `limit`) are refused
-  without `view: list` — and, with `project` and `orchestrator`, without
-  `legacy: true` — and `view: list` is refused with `session_start`.
+The v1 handoff list (`view: list` with `legacy: true`, returning
+`threads`, `global` and `history` sections with `listing` items, paged
+by `offset`/`limit` and filtered by `thread`/`include_closed`) retired
+with the window. The `legacy`, `thread`, `include_closed`, `offset` and
+`limit` keys are no longer accepted, so dispatch refuses them as
+unknown input; `project` and `orchestrator` with `view: list` are
+refused as well, and `view: list` is refused with `session_start`.
 
 ### Extra workspaces (`brief.task_workspaces`)
 

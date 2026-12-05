@@ -136,6 +136,14 @@ pub(crate) fn run(call: &Call<'_>) -> Result<Value> {
         None => string_field(call, "path")?,
     };
     let entries = parse_entries(call)?;
+    // Every entry shape (object, "<kind>: <text>" string, entry_kind) is
+    // refused alike: handoff entries retired with the scribe v2 window.
+    if entries.iter().any(|entry| entry.kind == "handoff") {
+        return Err(Error::Library {
+            code: "handoff_retired",
+            message: "handoff entries are retired; the latest SCR is the handoff".into(),
+        });
+    }
     // `text` is the entry text only when entry_kind shaped the entry.
     let text = if !entries.is_empty() && call.input.contains_key("entry_kind") {
         None

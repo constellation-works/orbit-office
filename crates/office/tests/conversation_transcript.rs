@@ -108,7 +108,8 @@ fn transcript_capture_is_verbatim_guarded_private_versioned_and_idempotent() {
     assert_eq!(again["output"]["deduplicated"], true);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     let append = f.call(json!({"append_to":out["id"],"entries":[{"kind":"handoff","text":"Next: review the draft. Bearer credential-for-handoff-fixture"}]}), "office.capture");
-    assert_eq!(append["ok"], true, "{append}");
+    assert_eq!(append["ok"], false, "{append}");
+    assert_eq!(append["error"]["code"], "handoff_retired", "{append}");
     f.write("Decision: keep the current vendor.");
     let changed = f.call(f.input(), "office.capture");
     assert_eq!(changed["ok"], true, "{changed}");
@@ -119,7 +120,7 @@ fn transcript_capture_is_verbatim_guarded_private_versioned_and_idempotent() {
         office_core::domain::metrics::metadata(&revised).unwrap()["supersedes"],
         "v1.md"
     );
-    assert!(revised.contains("handoff: Next: review the draft."));
+    assert!(!revised.contains("handoff:"), "{revised}");
     assert!(revised.contains("decision: Decision: keep the current vendor."));
     assert!(path.with_file_name("v1.md").is_file());
     for text in [
@@ -128,7 +129,7 @@ fn transcript_capture_is_verbatim_guarded_private_versioned_and_idempotent() {
     ] {
         assert!(
             !text.contains("credential-for-handoff-fixture"),
-            "copied handoffs and version snapshots must be scrubbed"
+            "version snapshots must be scrubbed"
         );
     }
 
