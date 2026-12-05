@@ -1830,7 +1830,7 @@ snapshot falls back to the same `.office/state/`.
 ## Library sources are partitioned by kind
 
 **Recorded:** 2026-10-30 · [ORB-20243]
-**Code anchors:** `crates/office-store/src/repository/library.rs` (`capture_source`, `migrate_source_layout`, `initialize_at`); `crates/office-store/src/driver/file/library.rs::migrate_legacy_sources`; `crates/office-core/src/domain/sharing/sync.rs::classify`; `crates/office-core/src/domain/sharing/mod.rs::shared_document`; [specs/library.md](./specs/library.md#sources), [specs/shared-library.md](./specs/shared-library.md#the-shared-repository)
+**Code anchors:** `crates/office-store/src/repository/library.rs` (`capture_source`, `migrate_source_layout`, `initialize_at`); `crates/office-store/src/driver/file/library/publish.rs::migrate_legacy_sources`; `crates/office-core/src/domain/sharing/sync.rs::classify`; `crates/office-core/src/domain/sharing/mod.rs::shared_document`; [specs/library.md](./specs/library.md#sources), [specs/shared-library.md](./specs/shared-library.md#the-shared-repository)
 
 ### Context
 
@@ -2184,7 +2184,7 @@ an adapter crate, wired in the binary's `ports()`), and existing complete
 `office-core/src/domain/scribe_control.rs`,
 `office-core/src/ports/scribe_control.rs` (`ScribeControls`),
 `office-store/src/scribe_control.rs` (`ScribeControlStore`);
-[specs/recall.md](./specs/recall.md#answering-in-each-host),
+[specs/recall.md](./specs/recall.md#answering-officerecall-answer),
 [specs/sessions.md](./specs/sessions.md).
 
 - **No `agent_callable` for either tool.** `office.recall-answer` costs a
@@ -2459,7 +2459,7 @@ state, since the token and the endpoint were stored independently.
 ## Scribe parse: task notifications, side-session briefs and worktree project names
 
 **Recorded:** 2026-11-01 · [ORB-20919]
-**Code anchors:** `crates/office-core/src/domain/source/conversation.rs::strip_harness`,
+**Code anchors:** `crates/office-core/src/domain/source/conversation/scrub.rs::strip_harness`,
 `parse` (brief role, title record), `crates/office-core/src/domain/source/conversation/scribe.rs::planned`
 (slug source), `crates/office-tools/src/tools/sessions/scribe_pending.rs` (`project` input),
 `plugin/claude-code/scripts/scribe_v1.py::repo_project`, `_is_scribe_only_session`;
@@ -2545,9 +2545,7 @@ basename fallback.
 ## Scribe: placeholder session titles are no title
 
 **Recorded:** 2026-11-01 · [ORB-20950]
-**Code anchors:** `crates/office-core/src/domain/source/conversation/scribe.rs::placeholder_title`,
-`named_title`, `planned_slug`; regression test
-`crates/office-tools/tests/scribe.rs::placeholder_custom_title_is_absent_and_a_real_title_still_names_the_file`;
+**Code anchors:** removed with the scribe in `d970e7b`; before that, `placeholder_title`, `named_title` and `planned_slug` were in `crates/office-core/src/domain/source/conversation/scribe/naming.rs` (not `scribe.rs`), and the regression test was `crates/office-tools/tests/scribe.rs::placeholder_custom_title_is_absent_and_a_real_title_still_names_the_file`;
 `specs/scribe.md` (removed; see `git show 807a154:docs/design/office/specs/scribe.md`)
 
 ### Context
@@ -3548,7 +3546,7 @@ criterion ([ORB-22833]).
 - [ORB-20247] — partitioned Library proposals by status.
 - [ORB-20245] — made the app report a missing approval authority plainly instead of granting itself Operator.
 - [ORB-20362] — landed Orbit's scoped, audited application authority for user-approved tool calls.
-- [ORB-20363] — wires the office app's approval actions to that scoped application authority.
+- [ORB-20363] — open (`someday`): will wire the office app's approval actions to that scoped application authority.
 - [ORB-20685] — built the live scribe's incremental capture and `Note:` commands.
 - [ORB-20756] — built recall answers, recall feed mode and Office-owned scribe control.
 - [ORB-20690] — orchestrated the scribe and recall push; recorded scribe v1.

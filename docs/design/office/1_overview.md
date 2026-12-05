@@ -40,8 +40,8 @@ keeps a store of knowledge that agents draw on and that grows more useful
 the longer it is used. With prolonged use the user does barely any manual
 work and acts as a **manager** who sets high-level direction: they talk to
 one orchestrator agent, which runs the operation. The orchestrator is not
-something this project builds — it is the user's own agent CLI, Muse
-Code by default — connected to Orbit and given the office skill. The
+something this project builds — it is the user's own agent CLI, Claude
+Code by default (Muse Code or Codex when chosen at install) — connected to Orbit and given the office skill. The
 product is what that agent can see and do, not a new agent.
 
 Source: the product and technical spec (polaris `projects/office-work/spec.md`,

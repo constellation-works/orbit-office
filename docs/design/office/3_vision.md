@@ -58,7 +58,7 @@ skills — not code paths, so new verticals need no plugin change:
 
 Each capability that is still open lands as a tool-table entry with schemas
 and goldens before the web app calls it, in the build-plan order of
-[specs/delivery.md](./specs/delivery.md#build-plan-oct-27--nov-4): the KT
+[specs/delivery.md](./specs/delivery.md#build-plan): the KT
 loop; knowledge, attach and promotion; proposal create and accept;
 metrics, reviews and selections; then the receipts pack. Library
 persistence and `reindex` ([ORB-18709], [ORB-18710]), open-weight routing
