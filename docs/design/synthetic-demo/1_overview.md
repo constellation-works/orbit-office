@@ -1,7 +1,8 @@
 ---
 title: synthetic-demo — Overview
 owner: daniel
-last_updated: 2026-11-08
+created_date: 2026-11-08
+updated_date: 2026-11-08
 status: Draft
 stage: shipped
 next: "—"

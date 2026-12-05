@@ -1,3 +1,15 @@
+---
+title: App installation decisions
+owner: daniel
+created_date: 2026-11-01
+updated_date: 2026-12-05
+status: Draft
+feature: app-install
+doc_role: decisions
+type: design
+summary: Why installs publish only generated directories after a pinned build, keep rollback material, and tie build identity to the emitted worker.
+---
+
 # App installation decisions
 
 ## Publish generated directories after building, preserving rollback material
