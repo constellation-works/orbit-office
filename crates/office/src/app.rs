@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use office_core::domain::selection::{PutRequest, PutResult, Selection as SelectionRecord};
+use office_core::environment::{LANG, ORBIT_BIN, ORBIT_RUN_ID, PATH, TZ};
 use office_core::ports::{
     Clock, InitOutcome, LibraryHealth, Models, Orbit, Ports, Routed, Selections,
 };
@@ -153,7 +154,7 @@ impl office_core::ports::ScriptRunner for ContextScripts<'_> {
     )> {
         let mut execution = execution.clone();
         if execution.run_id.is_none() {
-            execution.run_id = std::env::var("ORBIT_RUN_ID").ok();
+            execution.run_id = std::env::var(ORBIT_RUN_ID.name()).ok();
         }
         self.runner()?.run(&execution, bounds)
     }
@@ -168,9 +169,9 @@ impl ContextScripts<'_> {
         let state = library
             .state
             .ok_or(office_core::Error::LibraryUnavailable)?;
-        let environment = ["PATH", "LANG", "TZ"]
-            .iter()
-            .filter_map(|name| std::env::var_os(name).map(|value| ((*name).into(), value)))
+        let environment = [PATH, LANG, TZ]
+            .into_iter()
+            .filter_map(|var| std::env::var_os(var.name()).map(|value| (var.name().into(), value)))
             .collect();
         // Match the existing Library attachment adapter's granted staging root.
         let staging = root.join(".office/attach");
@@ -403,7 +404,7 @@ fn ports(context: &Context, bootstrap_read_only: bool) -> Ports<'_> {
     let orbit: Box<dyn Orbit> = if let Some(workspace) =
         context_path(context, &["workspace_root", "workspace", "workspace_dir"])
     {
-        let program = std::env::var_os("ORBIT_BIN").unwrap_or_else(|| "orbit".into());
+        let program = std::env::var_os(ORBIT_BIN.name()).unwrap_or_else(|| "orbit".into());
         let environment = CALLBACK_ENV_NAMES.iter().filter_map(|name| {
             std::env::var_os(name).map(|value| (std::ffi::OsString::from(name), value))
         });

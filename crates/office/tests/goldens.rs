@@ -68,6 +68,37 @@ fn help_matches_goldens() {
     report(&failures);
 }
 
+/// The guide's environment table is [`office_core::environment::env_table`]
+/// (STD-01 R25). A declaration that changes fails here until
+/// `make goldens UPDATE=1` rewrites the marked region.
+#[test]
+fn environment_table_matches_readme() {
+    const START: &str = "<!-- env-table:start -->";
+    const END: &str = "<!-- env-table:end -->";
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../README.md");
+    let readme = std::fs::read_to_string(&path).expect("read README.md");
+    let start = readme
+        .find(START)
+        .expect("README.md has no env-table start marker");
+    let end = readme
+        .find(END)
+        .expect("README.md has no env-table end marker");
+    assert!(start < end, "env-table markers are out of order");
+    let table = office_core::environment::env_table();
+    if updating() {
+        let rewritten = format!("{}{START}\n{table}\n{}", &readme[..start], &readme[end..]);
+        std::fs::write(&path, rewritten).expect("write README.md");
+        return;
+    }
+    let current = readme[start + START.len()..end].trim();
+    assert_eq!(
+        current,
+        table.trim(),
+        "README.md's environment table differs from office_core::environment::ENV_VARS.\n\n\
+         If the change is intended: make goldens UPDATE=1, then review the diff."
+    );
+}
+
 #[test]
 fn output_matches_goldens() {
     let fx = Fixture::new();

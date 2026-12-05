@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use office_common::process::{self, Cap};
 use office_core::Error;
+use office_core::environment::{HOME, PATH, TMPDIR};
 
 /// Deadline for one `ffmpeg` / `ffprobe` invocation.
 const MEDIA_DEADLINE: Duration = Duration::from_secs(30);
@@ -121,8 +122,10 @@ impl AudioSplitter {
         {
             let output = output_dir.join(format!("segment-{index:03}.{extension}"));
             let mut command = Command::new(&self.ffmpeg_path);
-            process::env::allow(&mut command, &["PATH"]);
-            command.env("HOME", output_dir).env("TMPDIR", output_dir);
+            process::env::allow(&mut command, &[PATH.name()]);
+            command
+                .env(HOME.name(), output_dir)
+                .env(TMPDIR.name(), output_dir);
             command
                 .arg("-y")
                 .arg("-ss")
@@ -231,11 +234,11 @@ impl VideoProcessor {
         limit: usize,
     ) -> office_core::Result<Vec<u8>> {
         let mut command = Command::new(program);
-        process::env::allow(&mut command, &["PATH"]);
+        process::env::allow(&mut command, &[PATH.name()]);
         command
             .current_dir(dir)
-            .env("HOME", dir)
-            .env("TMPDIR", dir)
+            .env(HOME.name(), dir)
+            .env(TMPDIR.name(), dir)
             .args(args);
         let output = process::run_captured(
             command,

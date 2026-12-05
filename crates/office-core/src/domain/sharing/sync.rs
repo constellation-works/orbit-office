@@ -17,9 +17,17 @@ pub const LAYOUT: &str = "format: 1\n";
 pub const GIT_DEADLINE_SECONDS: u64 = 120;
 /// The only variables a git child inherits (STD-05@1), plus
 /// [`GIT_TERMINAL_PROMPT`].
-pub const GIT_ENVIRONMENT: [&str; 4] = ["PATH", "HOME", "LANG", "SSH_AUTH_SOCK"];
+pub const GIT_ENVIRONMENT: [&str; 4] = [
+    crate::environment::PATH.name(),
+    crate::environment::HOME.name(),
+    crate::environment::LANG.name(),
+    crate::environment::SSH_AUTH_SOCK.name(),
+];
 /// Set on every git child so a missing credential fails instead of prompting.
-pub const GIT_TERMINAL_PROMPT: (&str, &str) = ("GIT_TERMINAL_PROMPT", "0");
+pub const GIT_TERMINAL_PROMPT: (&str, &str) = (
+    crate::environment::GIT_TERMINAL_PROMPT.name(),
+    crate::environment::GIT_TERMINAL_PROMPT_VALUE,
+);
 /// `-c` overrides on every git command: only the ssh, https and file
 /// transports, and no hooks.
 pub const GIT_OVERRIDES: [&str; 5] = [

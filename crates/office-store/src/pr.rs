@@ -11,6 +11,9 @@ use std::process::Command;
 use std::time::Duration;
 
 use office_common::process::{self, Cap};
+use office_core::environment::{
+    GH_HOST, GH_PROMPT_DISABLED, GH_TOKEN, HOME, PATH, XDG_CONFIG_HOME,
+};
 use office_core::ports::{PrError, PrState, PrView, PullRequests, parse_pr_id};
 use serde_json::Value;
 
@@ -22,7 +25,13 @@ const GH_OUTPUT_LIMIT: usize = 64 * 1024;
 const GH_STDERR_LIMIT: usize = 512 * 1024;
 /// Variables forwarded to `gh` so it can locate its configuration and
 /// token; everything else is cleared.
-const GH_ENVIRONMENT: [&str; 5] = ["PATH", "HOME", "XDG_CONFIG_HOME", "GH_TOKEN", "GH_HOST"];
+const GH_ENVIRONMENT: [&str; 5] = [
+    PATH.name(),
+    HOME.name(),
+    XDG_CONFIG_HOME.name(),
+    GH_TOKEN.name(),
+    GH_HOST.name(),
+];
 
 /// PR source backed by the granted `gh` program.
 #[derive(Clone, Copy, Debug, Default)]
@@ -82,9 +91,9 @@ impl PullRequests for GhPullRequests {
         command
             .args(["pr", "view", id, "--json", "state,mergedAt,mergeCommit"])
             .current_dir(scratch.path())
-            .env("GH_PROMPT_DISABLED", "1");
-        if std::env::var_os("HOME").is_none() {
-            command.env("HOME", scratch.path());
+            .env(GH_PROMPT_DISABLED.name(), "1");
+        if std::env::var_os(HOME.name()).is_none() {
+            command.env(HOME.name(), scratch.path());
         }
         let output = process::run_captured(
             command,

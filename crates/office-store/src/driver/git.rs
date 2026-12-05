@@ -7,6 +7,11 @@ use std::time::Duration;
 use crate::{Error, Result};
 use office_common::process::{self, Cap};
 use office_core::domain::knowledge::Revision;
+use office_core::domain::sharing::sync::GIT_TERMINAL_PROMPT;
+use office_core::environment::{
+    GIT_AUTHOR_EMAIL, GIT_AUTHOR_NAME, GIT_COMMITTER_EMAIL, GIT_COMMITTER_NAME, GIT_CONFIG_GLOBAL,
+    GIT_CONFIG_NOSYSTEM, GIT_INDEX_FILE, GIT_LITERAL_PATHSPECS, HOME, LC_ALL, PATH,
+};
 
 const GIT_DEADLINE: Duration = Duration::from_secs(30);
 const GIT_OUTPUT_CAP: usize = 512 * 1024;
@@ -38,17 +43,17 @@ impl Git {
         extra_env: &[(&str, &str)],
     ) -> Result<(bool, String)> {
         let mut command = Command::new("git");
-        process::env::allow(&mut command, &["PATH"]);
+        process::env::allow(&mut command, &[PATH.name()]);
         command
             .current_dir(&self.root)
-            .env("HOME", &self.state)
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .env("LC_ALL", "C")
-            .env("GIT_LITERAL_PATHSPECS", "1");
+            .env(HOME.name(), &self.state)
+            .env(GIT_CONFIG_NOSYSTEM.name(), "1")
+            .env(GIT_CONFIG_GLOBAL.name(), "/dev/null")
+            .env(GIT_TERMINAL_PROMPT.0, GIT_TERMINAL_PROMPT.1)
+            .env(LC_ALL.name(), "C")
+            .env(GIT_LITERAL_PATHSPECS.name(), "1");
         if let Some(index) = index {
-            command.env("GIT_INDEX_FILE", index);
+            command.env(GIT_INDEX_FILE.name(), index);
         }
         command
             .args([
@@ -95,12 +100,12 @@ impl Git {
     /// typed refusal (`git_missing`), distinct from a git failure.
     pub(crate) fn ensure_available(cwd: &Path) -> Result<()> {
         let mut command = Command::new("git");
-        process::env::allow(&mut command, &["PATH"]);
+        process::env::allow(&mut command, &[PATH.name()]);
         command
             .current_dir(cwd)
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_TERMINAL_PROMPT", "0")
+            .env(GIT_CONFIG_NOSYSTEM.name(), "1")
+            .env(GIT_CONFIG_GLOBAL.name(), "/dev/null")
+            .env(GIT_TERMINAL_PROMPT.0, GIT_TERMINAL_PROMPT.1)
             .args(["--version"]);
         match process::run(
             command,
@@ -251,10 +256,10 @@ impl Git {
             vec!["commit-tree", tree_hash.as_str(), "-m", message]
         };
         let author: [(&str, &str); 4] = [
-            ("GIT_AUTHOR_NAME", "orbit-office"),
-            ("GIT_AUTHOR_EMAIL", "office@orbit.local"),
-            ("GIT_COMMITTER_NAME", "orbit-office"),
-            ("GIT_COMMITTER_EMAIL", "office@orbit.local"),
+            (GIT_AUTHOR_NAME.name(), "orbit-office"),
+            (GIT_AUTHOR_EMAIL.name(), "office@orbit.local"),
+            (GIT_COMMITTER_NAME.name(), "orbit-office"),
+            (GIT_COMMITTER_EMAIL.name(), "office@orbit.local"),
         ];
         let hash =
             self.checked_with_index(&temp, "commit Library scaffold", &commit_args, &author)?;

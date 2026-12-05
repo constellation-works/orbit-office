@@ -19,6 +19,7 @@
 #![cfg_attr(test, allow(clippy::expect_used, clippy::unwrap_used))]
 
 pub mod domain;
+pub mod environment;
 mod error;
 pub mod ports;
 pub mod protocol;
