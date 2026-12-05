@@ -1,4 +1,4 @@
-.PHONY: help build test goldens fmt fmt-check clippy deny deny-policy structure standards-check ci-fast ci-lint ci baseline gateway-check app-deps app-typecheck app-test app-audit app-check app-build app-install app-install-test plugin-export plugin-check plugin-install install clean qa-exec
+.PHONY: help build test goldens fmt fmt-check clippy deny deny-policy structure standards-check feature-board feature-board-check ci-fast ci-lint ci baseline gateway-check app-deps app-typecheck app-test app-audit app-check app-build app-install app-install-test plugin-export plugin-check plugin-install install clean qa-exec
 
 CARGO ?= cargo
 # Every build uses the committed Cargo.lock as is; a stale lock fails instead
@@ -37,12 +37,13 @@ endef
 help:
 	@echo "office make targets"
 	@echo ""
-	@echo "  make ci-fast          Pre-handoff gate, no compile: fmt, structure, standards-check"
+	@echo "  make ci-fast          Pre-handoff gate, no compile: fmt, structure, standards, feature board"
 	@echo "  make ci-lint          clippy -D warnings + cargo-deny (skipped locally if not installed)"
 	@echo "  make test             All tests (nextest when installed, else cargo test) + doctests"
 	@echo "  make goldens          Compare --help and output goldens with the built binary"
 	@echo "  make goldens UPDATE=1 Regenerate goldens after an intended surface change"
 	@echo "  make standards-check  Run the vendored standards check (docs/standards/check.sh)"
+	@echo "  make feature-board    Regenerate docs/design/FEATURES.md"
 	@echo "  make ci               Everything above; what CI runs"
 	@echo "  make baseline         Every stack's gate: ci + gateway + app typecheck/tests"
 	@echo "  make app-deps         Install app/node_modules from the lockfile when missing or stale"
@@ -195,10 +196,16 @@ standards-check:
 		echo "         from the constellation root: operations/scripts/sync-standards.sh --adopt STD-01,STD-02,STD-03,STD-04,STD-05,STD-11 <this repo>" >&2; \
 	fi
 
+feature-board:
+	python3 scripts/generate-feature-board.py
+
+feature-board-check:
+	python3 scripts/generate-feature-board.py --check
+
 # Pre-handoff gate for agents: no compile, and every parity check CI runs
 # that needs no build (STD-04 R12). Goldens need the binary, so they are
 # their own target.
-ci-fast: fmt-check structure standards-check
+ci-fast: fmt-check structure standards-check feature-board-check
 
 ci-lint: clippy deny
 
