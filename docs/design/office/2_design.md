@@ -50,7 +50,7 @@ office workspace preset supplies configuration and automation defaults
 - **Repository:** this repo, `constellation-works/orbit-office`, public,
   holding `plugin/` and `app/` plus the Rust
   workspace at its root. Orbit is a labelled dependency (README states the
-  tested commit). It is never vendored, forked or added as a submodule.
+  tested version). It is never vendored, forked or added as a submodule.
 - **Office plugin:** namespace `office`, `exec` backend. The spec proposed
   Python with `uv`; the shipped stack is Rust (workspace at the repo root),
   recorded in [4_decisions.md](./4_decisions.md). It owns the Library and
@@ -128,9 +128,9 @@ parallel tasks have disjoint footprints.
   footprint. Its output is a task artifact, never a file edit. Changes to
   the Library go through `office.*` tools and proposals.
 - **Review is the approval step.** A finished agent to-do lands in
-  `review`. That is the "Needs you" item. Approving it in the app records
-  a structured verdict, promotes the output into the Library
-  (`office.artifact-promote`) and moves the task to `done`. Asking for
+  `review`. That is the "Needs you" item. Approving it in the app promotes
+  the output into the Library (`office.artifact-promote`), records a comment
+  naming the approver, and moves the task to `done`. Asking for
   changes sends it back to `backlog` with a comment.
 - **Provenance.** Every task created from a source carries `source:<id>`
   in its tags and the anchor in its description. Agent outputs stay task
@@ -160,10 +160,10 @@ Three actors, three authorities:
   by instructions.
 - **Outward-facing actions** (sending email or messages, purchases,
   submissions, anything leaving the machine apart from model inference)
-  are never executed directly. The agent's draft lands in `review`.
-  Approving it promotes a `draft` artifact with a Send action, and Send
-  records `sent_at`. In the current build, Send copies the draft to the
-  clipboard. Nothing is sent.
+  are never executed directly. The agent's API write lands as a gateway
+  draft in `review`. In the app, Send is offered only for gateway drafts: it
+  calls `gateway.http-send` with the draft id and the digest the user saw,
+  and a lost reply is reported as `outcome_unknown`, never retried.
 - **Standing automation** and **knowledge writes** go through proposals
   with no exceptions. When the user asks for a page change in
   conversation, the agent files a proposal that cites the conversation

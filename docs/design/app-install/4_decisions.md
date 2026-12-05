@@ -29,5 +29,5 @@ with its prior files retained in the backup.
 
 Build identity is a static JSON asset, so the existing router and package
 manifests need no edit. A shell digest is compiled into the emitted worker after
-TypeScript compilation. Production builds use the pinned commit; development
-builds carry an explicit development identity and hash the actual shell bytes.
+TypeScript compilation. Production builds use the pinned commit, and development
+builds use an explicit development identity; both hash the actual shell bytes.
