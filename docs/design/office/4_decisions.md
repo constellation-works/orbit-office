@@ -1101,6 +1101,10 @@ Libraries with the old default can load and update settings. Libraries with an
 old configured endpoint receive an error naming the key and need manual
 migration to the new `open_weights` block.
 
+- Cost: a Library that stored a non-null `open_weights_endpoint` fails
+  to load until the block is rewritten by hand, and an accepted null
+  value is dropped with no stderr warning.
+
 ## office.attach stages its copies inside the Library
 
 **Recorded:** 2026-10-27
@@ -1299,11 +1303,12 @@ considered:
   - one routine.
   Unsharing can't recall copies colleagues already synced, or the history.
 
-## Template decisions not carried over
-
-The template's note-store decisions (persistence module, one module per noun, audit guard, `--json` alias, list envelope, store lock, store format registry, owner-only store state, malformed-note handling, environment fallbacks) were removed with the note domain. They return, rewritten for the office domain, only when the feature they govern lands.
-
 ## Proposal acceptance and Orbit auto-tasks
+
+**Code anchors:** `crates/office-tools/src/tools/proposals/accept.rs`;
+`plugin/.orbit-plugin/plugin.yaml` (`proposal-accept`, `spec.definitions.auto_tasks`);
+`plugin/.orbit-plugin/definitions/routines/office-signals.yaml`;
+`plugin/.orbit-plugin/definitions/auto_tasks/office-knowledge-maintenance.yaml`
 
 On 2026-10-27 Daniel selected auto-tasks for recurring proposals: Orbit has
 no routine-create tool. Shipped daily signals use a separately registered
@@ -1339,6 +1344,10 @@ checks that binding for new approvals; legacy undigested approvals stay readable
 Knowledge revisions are separately protected by compare-and-write under the
 Library writer lock, and proposal records have a version-8 Library journal.
 
+- Cost: acceptance is not one transaction across Orbit and the Library,
+  so a created auto-task can stay enabled when the later record fails,
+  and a partial Orbit effect is not replayed.
+
 ## Machine installation and workspace initialization are separate
 
 **Recorded:** 2026-10-27
@@ -1370,6 +1379,10 @@ not a transaction across those stores. Successful steps remain after a later
 failure and the next invocation checks and repairs them. Run one installer or
 initializer per user at a time; the receipt file has atomic replacement but
 no cross-process writer lock. Concurrent setup is not supported.
+
+- Cost: a failed setup leaves the steps that already succeeded, and two
+  runs at once are unsupported because the receipt file has no
+  cross-process lock.
 
 ## An oauth2_device refresh token reaches its slot through Orbit's secret_updates
 
@@ -1403,6 +1416,10 @@ rotating from one version store only one token; the other call's refusal is
 ## Calendar snapshots use gateway callbacks and a separate private port
 
 **Recorded:** 2026-10-27
+**Code anchors:** `crates/office-tools/src/tools/calendar/sync.rs::run`;
+`crates/office-core/src/domain/calendar/ics.rs`;
+`crates/office-core/src/domain/calendar/graph.rs`;
+`plugin/.orbit-plugin/definitions/routines/office-calendar-sync.yaml`
 
 The calendar feature owns its tool registry rows, family module, manifest tool
 blocks, callback grants, job/routine registrations and schemas. This is the
@@ -1445,9 +1462,16 @@ This preserves existing preview digests instead of regenerating unrelated
 conformance goldens when the calendar block is introduced. A public dispatch
 regression checks confirmation after changing calendar.connection.
 
+- Cost: an interrupted sync keeps the previous snapshot and cannot
+  promise a `last_error` receipt, unknown recurrence syntax keeps only
+  the first instance, and a gateway child is not retried after its
+  30-second bound.
+
 ## Meeting prep reuses immutable routine report publication
 
 **Recorded:** 2026-10-27
+**Code anchors:** `crates/office-tools/src/tools/calendar/meeting_prep.rs::run`;
+`plugin/.orbit-plugin/definitions/routines/office-meeting-prep.yaml`
 
 The meeting-prep task authorizes the narrow integrator-owned registry, calendar
 module, manifest and job/routine registration edits, as for the daily digest.
@@ -1476,9 +1500,15 @@ with no address inferred from the host environment. Model calls are not
 reserved before inference: simultaneous callers may both spend, while locked
 publication guarantees one durable report per key, as with daily digests.
 
-
+- Cost: two overlapping prep runs can both spend a model call, because
+  the call is not reserved before inference, and a self-only invitation
+  stays unrecognized unless a user page already names the user.
 
 ## Calendar meeting capture owns its routine registration and summary sidecar
+
+**Code anchors:** `crates/office-tools/src/tools/sources/extract/meeting.rs`;
+`crates/office-tools/src/tools/sources/extract.rs` (`summary.md`);
+`plugin/.orbit-plugin/definitions/routines/office-meeting-inbox.yaml`
 
 This feature's task grants the narrow exception for the plugin manifest's
 integrator ownership: register the meeting inbox job/routine in the same change.
@@ -1498,6 +1528,10 @@ automatic repetition; partial transcription has its own completion receipt.
 Neither condition permits silently accepting partial evidence or duplicating
 to-dos. The disabled 15-minute routine is included with the meetings pack, like
 the KT routine; enabling it remains the onboarding/user choice.
+
+- Cost: capturing an event skips content deduplication, so the same
+  meeting can be stored again, and an extraction with no summary does
+  not run again on its own.
 
 ## Sharing approval owns its narrow manifest additions
 
@@ -1522,6 +1556,9 @@ empty index incurs no backfill write. Unconfigured shared settings are omitted
 from canonical settings serialization, preserving existing budget fingerprints.
 Shared view projection is pure; sync, credentials, transport and the read-only
 shared layer remain separate work.
+
+- Cost: migration 3 leaves a rescan obligation on existing rows, and
+  sharing that was never configured stays absent from canonical settings.
 
 ## The shared library sync owns its manifest additions and its git port
 
@@ -1576,6 +1613,9 @@ task; the app (ORB-19421) builds that card. **Ask an agent to merge** is not
 built; a conflict offers **Use theirs** and **Keep mine**. The demo shares a
 transcript without frame readings, because those come only from the macOS
 video pipeline; `frames.md` round trips in the end-to-end test.
+
+- Cost: a local or `file://` remote cannot run its own receive-pack
+  hooks, and a conflict offers only **Use theirs** and **Keep mine**.
 
 ## Meeting extraction files every to-do as owner:you; the orchestrator promotes
 
@@ -1748,6 +1788,9 @@ minimum host/toolchain pin moves to 0.39.0. This follows STD-05@1 §R3 and §R21
 The real public fixture must prove authorization and persistence; installer stubs
 prove only installer behavior. A host callback filesystem denial cannot count as
 successful proposal verification or be repaired by broadening authority.
+
+- Cost: the host pin moves to Orbit 0.39.0, and a non-interactive
+  install that still needs consent stops unless `--yes` is passed.
 
 ## Local calendar events are workspace writes
 
@@ -2143,6 +2186,10 @@ it", while the plugin-surface inventory says Operator/Runner only.
   the Orbit child process, a server-route test exercises accept through the
   real authority path, and this decision and the proposal spec are revised.
 
+- Cost: Today cannot accept, dismiss, send or approve until the
+  application identity is wired, and until then only an operator session
+  with `ORBIT_OPERATOR=1` can complete those actions.
+
 ## Recall resolves PR refs live through a granted `gh` source
 
 **Recorded:** 2026-11-01
@@ -2176,6 +2223,10 @@ an adapter crate, wired in the binary's `ports()`), and existing complete
   granted programs, so the operator must upgrade the office plugin and
   re-enable it for `gh` to be granted. Until then PR refs read
   `unresolved` / `pr_source_unavailable`.
+
+- Cost: `gh` is a new required program, so PR refs stay `unresolved`
+  until the plugin is upgraded and re-enabled, and a failed lookup does
+  not surface `gh`'s own output.
 
 ## Recall answers and scribe control: authority and private withholding
 
@@ -2219,6 +2270,9 @@ an adapter crate, wired in the binary's `ports()`), and existing complete
 - **Integrator follow-up:** `ARCHITECTURE.md` still lists both tools as
   planned and does not name `scribe_control.sqlite`; that file is
   integrator-owned and is updated in its own task.
+
+- Cost: control rows untouched for 30 days disappear on the next write,
+  and `office.recall-answer` stays outside the consented agent verbs.
 
 ## Scribe v1: commanded capture into one tagged file per session
 
@@ -2319,6 +2373,10 @@ v1 has proven what to keep.
   UTC) names the host's IANA zone; the binary reads `TZ`, then the
   `/etc/localtime` link. Names and entry times use it; message files keep
   the transcript's RFC 3339 times.
+
+- Cost: append refuses with `scribe_not_parsed` unless this host holds
+  the ignored parse files, and a title change renames the SCR file, so
+  readers follow `aliases`.
 
 ## Scribe staging strips tool payloads before the 8 MiB cap
 
@@ -2457,6 +2515,10 @@ state, since the token and the endpoint were stored independently.
 - Returning to the token's original origin with the field empty reuses it
   there, since that is the origin it was approved for.
 
+- Cost: a token saved by the installer, or any bare token, is not sent
+  until Settings stores it as an origin-bound record, including when the
+  endpoint has not changed.
+
 ## Scribe parse: task notifications, side-session briefs and worktree project names
 
 **Recorded:** 2026-11-01 · [ORB-20919]
@@ -2502,6 +2564,9 @@ git worktree recording the worktree directory as `project`/topic.
 - Worktree sessions record the repository as `project`, and default
   topics carry no worktree slug.
 
+- Cost: when git cannot resolve the repository, or the session is not at
+  a repository root, `project` is still the directory basename.
+
 ## Scribe: real side-session preamble, custom titles and GC'd worktrees
 
 **Recorded:** 2026-11-01 · [ORB-20935]
@@ -2543,6 +2608,10 @@ basename fallback.
   session they are.
 - GC'd Claude Code worktrees record the repository as `project`.
 
+- Cost: only the latest `customTitle` is kept, so an earlier title is
+  ignored once a later record exists, and a side session with no custom
+  title can be named from the brief's first prose sentence.
+
 ## Scribe: placeholder session titles are no title
 
 **Recorded:** 2026-11-01 · [ORB-20950]
@@ -2572,6 +2641,10 @@ though one's first message was a far better name.
   task-title line or first sentence, as it does without any title.
 - An earlier real custom title is not consulted once the latest record
   is a placeholder, since only the latest `customTitle` is kept.
+
+- Cost: the placeholder match is the whole title, so `New session planning`
+  still names the file, and a later placeholder hides an earlier real
+  custom title.
 
 ## QA fixture: a named, audited test-fixture exception for backend behaviour on disposable data
 
@@ -2951,6 +3024,10 @@ private note becomes, or how a task comment is named.
 - Operators run `office.init` once on the Library to migrate the existing
   notes; new `note` captures are refused from this build on.
 
+- Cost: a private note is not migrated, so its text never becomes
+  precedent, and a re-run that moves nothing reports
+  `already_initialized` with no commit.
+
 ## Scribe v2 S4: format flag, marker lists and local private parse
 
 **Recorded:** 2026-11-02 · [ORB-21117]
@@ -3015,10 +3092,16 @@ disclose them.
 - The `preferences` query mode reports open proposals from the SCR
   entries that name one (`proposal:`), not from the proposal store.
 
+- Cost: v1 and v2 stay on the same tools until the plugin switches, and
+  the local private transcript read can see lines the preview read is
+  required to clear.
+
 ## Decision ledger as a precedent provider: Office serves only what Orbit cannot
 
 **Recorded:** 2026-11-01 · [ORB-21090]
-**Code anchors:** none yet; [specs/decision-precedents.md](./specs/decision-precedents.md),
+**Code anchors:** `crates/office-core/src/domain/source/decision_precedents.rs`;
+`crates/office-tools/src/tools/sessions/decision_precedents.rs`;
+[specs/decision-precedents.md](./specs/decision-precedents.md),
 [specs/decisions.md](./specs/decisions.md#decision-ledger)
 
 ### Context
@@ -3078,6 +3161,10 @@ shaped for this use but had no ingestion, provider or feedback rules.
   sees it through the context line.
 - In practice the Office provider serves scribe and captured decisions
   made in conversation, which Orbit cannot see.
+
+- Cost: an ingested Orbit decision is not served from Office, so a
+  conflict that exists only in the ledger reaches the model as a context
+  line and does not trip Orbit's contradiction downgrade.
 
 ## Scribe v2 S5: `scribe-control` stays `agent_callable`; a managed session cannot turn scribing on
 
@@ -3141,6 +3228,10 @@ scribing on, which scribe v2 forbids: a headless session is never scribed
   (additive; old callers omit them). The plugin-surface row now states
   the grant as the manifest declares it.
 
+- Cost: the manifest grant still admits an agent session to
+  `office.scribe-control`; turning scribing on is refused only when the
+  call carries managed-task context.
+
 ## Scribe v2 S9: no v1 backfill, v2 starts clean; the tidy-up is its own operator tool
 
 **Recorded:** 2026-11-02 · [ORB-21122]
@@ -3202,6 +3293,10 @@ rather start clean".
 - `scribe-query` v1 responses gain `deprecated`, `replacement` and
   `v2_results` (all additive). The root AGENTS.md change is [ORB-21239]
   in ws_constellation.
+
+- Cost: v1 preferences and decisions are not precedent until restated,
+  and the tidy-up is a separate operator tool because `office.init` must
+  not depend on Orbit.
 
 ## Decision precedents P2: ingestion reads `include_closed`, keys on request and answer time, and writes one batch
 
@@ -3279,7 +3374,16 @@ the `model_answer_review` gate are still proposed there (human-decision-channel
 - Each run lists every closed request; `skipped` grows with Orbit's
   history until `since` is set.
 
+- Cost: each run lists the closed requests again, so `skipped` grows with
+  Orbit's history until `since` is set, and a review-binding shape change
+  is read under the names fixed here.
+
 ## Decision precedents P3: bind v1 scope and rank a private in-memory snapshot
+
+**Code anchors:** `crates/office-core/src/domain/source/decision_precedents.rs`;
+`crates/office-core/src/ports/library.rs::decision_precedent_scores`;
+`crates/office-store/src/repository/library/decisions.rs::decision_precedent_scores`;
+`crates/office-tools/src/tools/sessions/decision_precedents.rs`
 
 The built Orbit v1 validator (`application/task/precedent_provider/model.rs`
 and `validation.rs`, Orbit contract commit `b11244a4719cd0d33487146fd745e9eb98f5e35d`)
@@ -3320,7 +3424,14 @@ so it does not set `truncated`; byte cuts, omission overflow and reversal
 pairs that cannot fit do. This preserves the consumer's distinction between
 a shortlist and an incomplete evidence packet.
 
+- Cost: every row is bound to the querying workspace even when the ledger
+  scope was global, ranking uses a second in-memory index, and a reversal
+  pair that cannot fit drops the older evidence.
+
 ## Decision precedents P4: report an open conflict in context
+
+**Code anchors:** `crates/office-core/src/domain/source/decision_precedents.rs`;
+`crates/office-tools/tests/decision_precedents.rs::a_failed_contradiction_read_is_conflicts_unread_and_drops_no_precedent`
 
 The weekly routine compares decisions that share an Orbit category even
 when the question wording differs, because those are answers to the same
@@ -3345,7 +3456,15 @@ false or a `total` that disagrees with the rows, sets omission
 `conflicts_unread`. Rows that arrived are still applied, and the token is
 kept if omission ids are capped at 32. No wire field is added.
 
+- Cost: a conflict partner counts against `k` with no lexical overlap,
+  and when the pair cannot fit the partner is dropped while the context
+  line still names it.
+
 ## Model routing is configurable, not Meta-only
+
+**Code anchors:** `crates/office-core/src/domain/endpoint.rs::allow_hosted_url`;
+`crates/office-models/src/chat.rs`; `crates/office-models/src/http.rs`;
+[specs/models-and-privacy.md](./specs/models-and-privacy.md#the-hosted-route)
 
 ### Context
 
@@ -3523,6 +3642,10 @@ criterion ([ORB-22833]).
 
 **Code anchors:** `plugin/.orbit-plugin/plugin.yaml` (`spec.definitions.auto_tasks`),
 `crates/office-tools/src/tools/sources/extract/ledger.rs` (`CONFLICT_TAG`).
+
+- Cost: preference-vs-preference conflicts and page consolidation are no
+  longer filed on a schedule, and the `office-scribe-contradictions` tag
+  stays so open to-dos still resolve.
 
 ## Task References
 

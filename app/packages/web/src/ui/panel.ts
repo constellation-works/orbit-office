@@ -1,6 +1,6 @@
 /**
  * Panels, rows and dots: the dashboard patterns from the approved mocks
- * (docs/design/office/mocks/). Styles are in static/style.css.
+ * (docs/design/office/references/mocks/). Styles are in static/style.css.
  */
 import type { Tone } from "./pill.js";
 
