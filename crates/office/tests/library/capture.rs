@@ -155,7 +155,7 @@ fn capture_and_source_show_through_the_binary() {
     let id = opened["output"]["id"].as_str().expect("id").to_string();
     let appended = env.tool(
         "office.capture",
-        serde_json::json!({"append_to": id, "entries": [{"kind": "handoff", "text": "Next step."}]}),
+        serde_json::json!({"append_to": id, "entries": [{"kind": "decision", "text": "Next step."}]}),
     );
     assert_eq!(
         appended["output"]["appended"],
@@ -165,7 +165,7 @@ fn capture_and_source_show_through_the_binary() {
     let log = env.tool("office.source-show", serde_json::json!({"id": id}));
     let body = log["output"]["body"].as_str().expect("body").to_string();
     assert!(body.contains("fact: Fact one."), "{body}");
-    assert!(body.contains("handoff: Next step."), "{body}");
+    assert!(body.contains("decision: Next step."), "{body}");
 }
 
 #[test]

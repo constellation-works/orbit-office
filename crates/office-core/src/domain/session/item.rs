@@ -1,7 +1,7 @@
 //! Brief item, section and brief shapes.
 use serde::Serialize;
 
-use super::{handoff, listing};
+use super::handoff;
 
 /// One cited data item. `time` stays null for undated template suggestions.
 #[derive(Debug, Serialize)]
@@ -38,10 +38,6 @@ pub struct Item {
     /// Historical unstructured handoff; its original text is retained.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub legacy: Option<bool>,
-    /// Thread, scope and state of a handoff in the list view
-    /// (`view: list`); absent from every other output.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub listing: Option<listing::Listing>,
 }
 
 /// A section in display order; optional sections are absent from the array.
@@ -55,10 +51,6 @@ pub struct Section {
     pub total: usize,
     /// Whether an explicit excerpt limit omitted records.
     pub truncated: bool,
-    /// The page's first index in the list view's paged `history`; absent
-    /// from every other section.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub offset: Option<usize>,
 }
 
 impl Section {
@@ -68,7 +60,6 @@ impl Section {
             total: items.len(),
             items,
             truncated: false,
-            offset: None,
         }
     }
 }

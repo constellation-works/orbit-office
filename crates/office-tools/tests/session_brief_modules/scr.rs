@@ -95,14 +95,12 @@ fn project_scr_leads_and_global_scr_is_first_in_global() {
             .map(|label| text.find(label).unwrap())
             .collect();
         assert!(order.windows(2).all(|p| p[0] < p[1]), "{text}");
+        // Only the global SCR is listed; the stored legacy global retired.
         let global = items(&response, "global");
-        assert_eq!(global.len(), 2, "{response}");
+        assert_eq!(global.len(), 1, "{response}");
         assert_eq!(global[0]["id"], "SCR-20261028-0900-bbbb02");
         assert!(global[0].get("legacy").is_none(), "{response}");
-        assert_eq!(global[1]["id"], "src-legacy#L2");
-        assert_eq!(global[1]["legacy"], true);
-        assert_eq!(global[1]["text"], "(global) Legacy global note.");
-        assert_eq!(section(&response, "global").unwrap()["total"], 2);
+        assert_eq!(section(&response, "global").unwrap()["total"], 1);
     }
 }
 
@@ -162,9 +160,8 @@ fn two_concurrent_scrs_put_the_newer_first_and_the_other_in_other_sessions() {
 }
 
 #[test]
-fn a_scope_without_an_scr_keeps_its_legacy_handoff_and_a_structured_one_renders_unchanged() {
+fn a_scope_without_an_scr_has_no_handoff_section() {
     let l = FakeLibrary::initialized();
-    // orbit has an SCR; orbit-office has only a structured legacy entry.
     insert_scr(
         &l,
         "SCR-20261030-0900-aaaa01",
@@ -173,12 +170,11 @@ fn a_scope_without_an_scr_keeps_its_legacy_handoff_and_a_structured_one_renders_
         "2026-10-30T09:00:00Z",
         "ORB-11111",
     );
+    // orbit-office holds only a stored structured handoff entry: retired,
+    // so the project brief has no handoff section at all.
     let structured = json!({
         "objective": "Finish the repair for ORB-12345.",
-        "next": "Run the acceptance checks and read the report.",
-        "authorization": "The orchestrator owns the repair; checks are authorized.",
-        "observations": [{"text": "Two workers were active.", "observed_at": "2026-11-01T10:00:00Z", "recheck": "Recheck worker state."}],
-        "evidence": ["orbit://task/ORB-12345"]
+        "next": "Run the acceptance checks and read the report."
     });
     source_in(
         &l,
@@ -195,27 +191,11 @@ fn a_scope_without_an_scr_keeps_its_legacy_handoff_and_a_structured_one_renders_
         l,
         json!({"project": "orbit-office", "orchestrator": "claude"}),
     );
-    let item = &items(&response, "handoff")[0];
-    assert_eq!(item["id"], "src-structured#L1", "{response}");
-    assert_eq!(item["structured_handoff"], structured);
-    assert!(item.get("legacy").is_none(), "{response}");
-    let text = item["text"].as_str().unwrap();
-    let order: Vec<_> = [
-        "Objective:",
-        "Next:",
-        "Authorization:",
-        "Observations:",
-        "Evidence:",
-    ]
-    .iter()
-    .map(|label| text.find(label).unwrap())
-    .collect();
-    assert!(order.windows(2).all(|p| p[0] < p[1]), "{text}");
-    assert!(text.contains("observed at 2026-11-01T10:00:00Z"), "{text}");
+    assert!(section(&response, "handoff").is_none(), "{response}");
 }
 
 #[test]
-fn manual_projects_list_the_latest_scr_per_project_and_legacy_only_projects() {
+fn manual_projects_list_only_projects_with_an_scr() {
     let manual = mode_library("manual");
     write_office_orbit(&manual);
     insert_scr(
@@ -240,20 +220,15 @@ fn manual_projects_list_the_latest_scr_per_project_and_legacy_only_projects() {
     );
     assert!(section(&response, "handoff").is_none(), "{response}");
     let projects = items(&response, "projects");
-    assert_eq!(projects.len(), 2, "{response}");
-    // The SCR project lists its latest SCR; the legacy-only project keeps
-    // its anchored entry.
+    assert_eq!(projects.len(), 1, "{response}");
+    // Only the project with SCRs is listed, by its latest SCR; the
+    // legacy-only orbit project retired with the window.
     assert_eq!(projects[0]["id"], "orbit-office");
     assert_eq!(
         projects[0]["link"],
         "sources/conversation/2026/11/SCR-20261031-0900-bbbb02.md"
     );
     assert_eq!(projects[0]["time"], "2026-10-31T09:00:00Z");
-    assert_eq!(projects[1]["id"], "orbit");
-    assert_eq!(
-        projects[1]["link"],
-        "sources/2026/10/src-orbit/source.md#L1"
-    );
 }
 
 #[test]

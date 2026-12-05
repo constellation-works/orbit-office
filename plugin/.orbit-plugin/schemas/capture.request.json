@@ -68,12 +68,12 @@
                   "global",
                   "project"
                 ],
-                "description": "handoff only. global: the handoff appears in every project's brief until its until passes or a later resolved entry cites it; project (the default) keeps the thread rule. Never inferred from the text: handoff text starting with (global) is refused without it."
+                "description": "Retired: handoff entries are refused with handoff_retired, whatever their scope. Accepted on other kinds only as project; global refuses."
               },
               "until": {
                 "type": "string",
                 "format": "date-time",
-                "description": "With scope: global only. RFC 3339 expiry after the capture time; stored as (global until <until>)."
+                "description": "Retired with handoff entries (refused handoff_retired)."
               },
               "structured_handoff": {
                 "$ref": "#/$defs/structured_handoff"
@@ -143,7 +143,7 @@
           }
         ]
       },
-      "description": "Entries as {kind,text} or \"<kind>: <text>\"; kinds: decision, direction, fact, action, open, resolved, handoff, correction. Aliases type/message/content are accepted. For a correction, append {kind:\"correction\",correction:{anchor:\"#L1\",choice:\"not_decision\"|\"kind\"|\"wording\"|\"remove\",kind?:<new kind>,text?:<new wording>}} to an existing source. A JSON correction string in text is also accepted. User additions use {kind:\"direction\"|\"decision\"|\"fact\",text:<verbatim>,by:\"user\"}; by records attribution, not authenticated identity. Corrections require append_to; missing targets and malformed choices refuse the complete batch. A handoff may declare {kind:\"handoff\",text:<text>,scope:\"global\",until?:<RFC 3339>}; it is stored as handoff: (global) <text> or (global until <until>) <text>. Structured entries use {kind:\"handoff\",structured_handoff:{objective,next,authorization?,observations?,evidence?}} instead of text, retaining scope/until. Stored as (structured) JSON on one physical line. Legacy text still renders with legacy:true. During the scribe v2 window handoff entries remain accepted; the session brief uses them only for a scope with no SCR (where an SCR exists, the latest SCR is that scope's handoff)."
+      "description": "Entries as {kind,text} or \"<kind>: <text>\"; kinds: decision, direction, fact, action, open, resolved, correction. Aliases type/message/content are accepted. For a correction, append {kind:\"correction\",correction:{anchor:\"#L1\",choice:\"not_decision\"|\"kind\"|\"wording\"|\"remove\",kind?:<new kind>,text?:<new wording>}} to an existing source. A JSON correction string in text is also accepted. User additions use {kind:\"direction\"|\"decision\"|\"fact\",text:<verbatim>,by:\"user\"}; by records attribution, not authenticated identity. Corrections require append_to; missing targets and malformed choices refuse the complete batch. Handoff entries are retired: any entry of kind handoff (text, structured_handoff, scope or until in any combination) is refused with handoff_retired and nothing is written; the latest SCR is the handoff. Stored handoff entries in existing sources stay readable as evidence."
     },
     "entry_kind": {
       "type": "string",

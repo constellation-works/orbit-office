@@ -1,6 +1,4 @@
 //! Conversation sources parsed for the brief.
-use std::collections::BTreeMap;
-
 use serde_json::Value;
 
 use crate::Result;
@@ -9,12 +7,9 @@ use crate::domain::metrics::metadata;
 use crate::domain::source::LibraryText;
 
 use super::entry::{Entry, entries};
-use super::helpers::cites;
+use super::handoff;
 use super::helpers::{markdown, optional_text, text, time_key};
 use super::item::Item;
-use super::scope::stored_scope;
-use super::threads::GlobalHandoff;
-use super::{handoff, scope::GlobalScope};
 
 pub(crate) struct Conversation {
     pub(crate) id: String,
@@ -23,38 +18,9 @@ pub(crate) struct Conversation {
     pub(crate) time: String,
     pub(crate) log: Vec<Entry>,
     pub(crate) project: Option<String>,
-    pub(crate) orchestrator: Option<String>,
-    pub(crate) session_id: Option<String>,
-    /// `sensitivity: private`: the list view withholds its entry text.
-    pub(crate) private: bool,
-    /// Lines of original `handoff` entries that declared `scope: global`.
-    /// Read from the original log, so a correction cannot change a scope.
-    pub(crate) globals: BTreeMap<usize, GlobalScope>,
 }
 
 impl Conversation {
-    /// The newest handoff in this log that belongs to its project thread.
-    pub(crate) fn project_handoff(&self) -> Option<&Entry> {
-        self.log
-            .iter()
-            .rev()
-            .find(|e| e.kind == "handoff" && !self.globals.contains_key(&e.line))
-    }
-    /// Whether `entry` (in `self`) cites the global handoff `global` by
-    /// anchor: its full id from anywhere, or its local anchor in its own log.
-    pub(crate) fn entry_cites(&self, entry: &Entry, global: &GlobalHandoff<'_>) -> bool {
-        self.entry_cites_line(entry, global.conversation, global.entry)
-    }
-    /// Whether `entry` (in `self`) cites `target` (in `owner`) by anchor.
-    pub(crate) fn entry_cites_line(
-        &self,
-        entry: &Entry,
-        owner: &Conversation,
-        target: &Entry,
-    ) -> bool {
-        cites(&entry.text, &format!("{}#L{}", owner.id, target.line))
-            || (self.id == owner.id && cites(&entry.text, &format!("#L{}", target.line)))
-    }
     pub(crate) fn item(&self, entry: &Entry) -> Item {
         // conversations() validates the effective entries before projection.
         let structured_handoff = (entry.kind == "handoff")
@@ -77,7 +43,6 @@ impl Conversation {
             by: entry.by.clone(),
             structured_handoff,
             legacy,
-            listing: None,
         }
     }
     pub(crate) fn reference(&self) -> Item {
@@ -94,7 +59,6 @@ impl Conversation {
             by: None,
             structured_handoff: None,
             legacy: None,
-            listing: None,
         }
     }
 }
@@ -111,7 +75,6 @@ pub(crate) fn conversations(files: &[LibraryText]) -> Result<Vec<Conversation>> 
         let log = crate::domain::source::conversation::corrections::effective_entries(body)?;
         let mut time = text(&fields, "captured_at")?.to_string();
         let mut key = time_key(&time)?;
-        let mut globals = BTreeMap::new();
         // Activity includes correction/removal audit records even when the
         // effective evidence is empty or retains an older timestamp.
         for entry in entries(body)? {
@@ -119,11 +82,6 @@ pub(crate) fn conversations(files: &[LibraryText]) -> Result<Vec<Conversation>> 
             if next >= key {
                 time.clone_from(&entry.time);
                 key = next;
-            }
-            if entry.kind == "handoff"
-                && let Some(scope) = stored_scope(&entry.text)?
-            {
-                globals.insert(entry.line, scope);
             }
         }
         result.push(Conversation {
@@ -133,10 +91,6 @@ pub(crate) fn conversations(files: &[LibraryText]) -> Result<Vec<Conversation>> 
             time,
             log,
             project: optional_text(&fields, "project")?,
-            orchestrator: optional_text(&fields, "orchestrator")?,
-            session_id: optional_text(&fields, "session_id")?,
-            private: optional_text(&fields, "sensitivity")?.as_deref() == Some("private"),
-            globals,
         });
     }
     // Keys were validated above; sorting never maps an unknown timestamp to zero.

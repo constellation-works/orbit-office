@@ -1,27 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "office.session-brief request",
-  "description": "Assemble the deterministic brief for the current workspace. Call before opening a new conversation source. Optionally pass the current session's project and orchestrator to lead with that project's latest SCR (its legacy thread handoff when it has no SCR), followed by the latest global SCR and the open legacy global handoffs, and list the project's other recent SCRs (or legacy threads) in other_sessions; with no project the newest project SCR leads, else the legacy single-conversation output is returned, plus global. The SessionStart hook sets session_start, so the Library setting brief.handoff (auto | manual) applies; view handoffs is the /handoff command; view list is the web app's Scribe feed: the latest v2 SCR per project plus the latest global SCR as cards, or with id that one SCR and its previous; with legacy:true it is the v1 handoff list (current threads, global handoffs and paged history) for the compatibility window. No inference or writes.",
+  "description": "Assemble the deterministic brief for the current workspace. Call before opening a new conversation source. Optionally pass the current session's project and orchestrator to lead with that project's latest SCR, followed by the latest global SCR, and list the project's other recent SCRs in other_sessions; with no project the newest project SCR leads, plus global. The latest SCR per scope is the handoff; handoff log entries retired with the scribe v2 window and never surface. The SessionStart hook sets session_start, so the Library setting brief.handoff (auto | manual) applies; view handoffs is the /handoff command; view list is the SCR cards feed: the latest v2 SCR per project plus the latest global SCR as cards, or with id that one SCR and its previous. No inference or writes.",
   "type": "object",
   "properties": {
     "project": {
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "description": "Current project (repository name or working-directory path, normalized to the repository name). Absent or null keeps the legacy output. With view list it filters history only."
+      "description": "Current project (repository name or working-directory path, normalized to the repository name). Absent or null: no project scope. Refused with view list."
     },
     "orchestrator": {
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "description": "Current orchestrator as conversation sources record it: the provider name (claude, codex), not the crew name; for a project with no SCR, inside the project its legacy thread's handoff leads. Absent or null means no orchestrator preference. With view list it filters history only."
+      "description": "Current orchestrator as conversation sources record it: the provider name (claude, codex), not the crew name. Absent or null means no orchestrator preference. Refused with view list."
     },
     "task": {
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
       "pattern": "^[A-Za-z0-9_-]+$",
-      "description": "The caller's open assignment task id. Only with session_start and no project, in brief.handoff auto: when Orbit reports it open, the project is the one of the newest SCR whose Next cites it, else the one its legacy handoff thread was recorded in; otherwise the brief is the manual output."
+      "description": "The caller's open assignment task id. Only with session_start and no project, in brief.handoff auto: when Orbit reports it open, the project is the one of the newest SCR whose Next cites it; otherwise the brief is the manual output."
     },
     "session_start": {
       "type": "boolean",
@@ -33,39 +33,13 @@
         "handoffs",
         "list"
       ],
-      "description": "brief (default) is the full brief. handoffs is the /handoff command: with a project, its handoff then global; without one, global then projects. list returns the SCR cards feed (exactly the latest v2 SCR per project plus the latest global SCR), or with id that one SCR and its previous; with legacy:true it returns threads (each open thread's current handoff), global (open global handoffs, plus expired and resolved ones with include_closed) and history (every project handoff, newest first, filtered by project, orchestrator and thread, paged by offset and limit). handoffs and list read no Orbit tasks and cannot be combined with session_start."
+      "description": "brief (default) is the full brief. handoffs is the /handoff command: with a project, its handoff then global; without one, global then projects. list returns the SCR cards feed (exactly the latest v2 SCR per project plus the latest global SCR), or with id that one SCR and its previous. handoffs and list read no Orbit tasks and cannot be combined with session_start."
     },
     "id": {
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "description": "view list only (never with legacy:true): one v2 SCR id, as a card returned; the answer is that SCR and the SCR its previous field names. Walking previous ids is the only way to reach an older SCR. An unknown id is scribe_scr_not_found."
-    },
-    "legacy": {
-      "type": "boolean",
-      "description": "view list only: return the v1 handoff list (threads, global, history) instead of the SCR cards, for the compatibility window. The legacy filters and paging (project, orchestrator, thread, include_closed, offset, limit) require it and are refused without it. Default false."
-    },
-    "thread": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 256,
-      "description": "view list only: a thread value from a listed item; filters history to that thread."
-    },
-    "include_closed": {
-      "type": "boolean",
-      "description": "view list only: also list expired and resolved global handoffs, each with its state and the resolved entry that closed it. Default false."
-    },
-    "offset": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100000,
-      "description": "view list only: the first history item to return. Default 0."
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 100,
-      "description": "view list only: history page size. Default 50."
+      "description": "view list only: one v2 SCR id, as a card returned; the answer is that SCR and the SCR its previous field names. Walking previous ids is the only way to reach an older SCR. An unknown id is scribe_scr_not_found."
     }
   },
   "additionalProperties": false

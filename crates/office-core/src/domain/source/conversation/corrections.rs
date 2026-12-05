@@ -155,6 +155,15 @@ pub fn capture_entry(value: &Value) -> Result<crate::domain::source::Conversatio
             "capture entry needs kind and text (or correction), with no unknown fields".into(),
         )
     })?;
+    // Handoff entries retired at the end of the scribe v2 window: the
+    // latest SCR is the handoff, so capture refuses new ones. Stored
+    // handoff entries stay readable as evidence (see effective_entries).
+    if input.kind == "handoff" {
+        return Err(Error::Library {
+            code: "handoff_retired",
+            message: "handoff entries are retired; the latest SCR is the handoff".into(),
+        });
+    }
     let text = if let Some(value) = input.structured_handoff {
         if input.kind != "handoff"
             || input.text.is_some()

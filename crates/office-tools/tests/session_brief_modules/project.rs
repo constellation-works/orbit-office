@@ -1,42 +1,36 @@
 use super::*;
 
 #[test]
-fn brief_for_a_project_leads_with_its_handoff_and_lists_the_other_project() {
+fn stored_handoffs_lead_no_project_section() {
     let l = FakeLibrary::initialized();
     let add = |spec: &str| one(&l, spec);
     add("src-a|2608|project-a/claude|09 handoff: A handoff for ORB-111.\n");
     add("src-b|2708|project-b/codex|09 handoff: B handoff — for ORB-222.\n");
     let response = brief_empty(l, json!({"project": "project-a", "orchestrator": "claude"}));
-    expect_text(&response, "handoff", "A handoff for ORB-111.");
-    let others = items(&response, "other_sessions");
-    assert_eq!(others.len(), 1, "{response}");
-    assert_eq!(others[0]["text"], "B handoff — for ORB-222.");
-    assert_eq!(others[0]["entry_kind"], "handoff");
-    assert_eq!(others[0]["time"], "2026-10-27T09:00:00Z");
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "other_sessions").is_none(), "{response}");
 }
 
 #[test]
-fn brief_for_a_project_falls_back_to_an_older_handoff_in_that_project() {
+fn a_project_without_an_scr_has_no_handoff_section() {
     let l = FakeLibrary::initialized();
     let add = |spec: &str| one(&l, spec);
     add("src-a-old|2608|project-a/claude|09 handoff: Older A handoff.\n");
     add("src-a-new|2708|project-a/claude|09 decision: New A decision, no handoff.\n");
     let response = brief_empty(l, json!({"project": "project-a", "orchestrator": "claude"}));
-    expect_text(&response, "handoff", "Older A handoff.");
+    assert!(section(&response, "handoff").is_none(), "{response}");
     assert_eq!(items(&response, "since")[0]["id"], "src-a-new");
 }
 
 #[test]
-fn two_orchestrators_in_one_project_keep_their_own_handoffs() {
+fn two_orchestrators_in_one_project_have_no_legacy_handoffs() {
     let l = FakeLibrary::initialized();
     let add = |spec: &str| one(&l, spec);
     add("src-claude|2608|project-a/claude|09 handoff: Claude thread for ORB-111.\n");
     add("src-codex|2708|project-a/codex|09 handoff: Codex thread for ORB-222.\n");
     let response = brief_empty(l, json!({"project": "project-a", "orchestrator": "claude"}));
-    expect_text(&response, "handoff", "Claude thread for ORB-111.");
-    let others = items(&response, "other_sessions");
-    assert_eq!(others.len(), 1, "{response}");
-    assert_eq!(others[0]["text"], "Codex thread for ORB-222.");
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "other_sessions").is_none(), "{response}");
 }
 
 #[test]
@@ -58,15 +52,15 @@ fn since_is_scoped_to_the_project_and_no_project_keeps_todays_output() {
     // Work finished after project A's last session counts as since then.
     expect_ids(&scoped, "agents_working_on|finished-between");
     let (ports, _, _) = build();
-    let legacy = brief(&ports, json!({}));
-    expect_text(&legacy, "handoff", "B handoff for ORB-222.");
-    assert_eq!(items(&legacy, "since")[0]["id"], "src-b");
-    assert!(section(&legacy, "other_sessions").is_none());
-    assert!(items(&legacy, "agents_working_on").is_empty());
+    let unscoped = brief(&ports, json!({}));
+    assert!(section(&unscoped, "handoff").is_none(), "{unscoped}");
+    assert_eq!(items(&unscoped, "since")[0]["id"], "src-b");
+    assert!(section(&unscoped, "other_sessions").is_none());
+    assert!(items(&unscoped, "agents_working_on").is_empty());
 }
 
 #[test]
-fn other_sessions_is_bounded_by_window_and_count() {
+fn other_sessions_never_lists_legacy_threads() {
     let l = FakeLibrary::initialized();
     let add = |spec: &str| one(&l, spec);
     add("src-a|2708|project-a/claude|09 handoff: A handoff for ORB-111.\n");
@@ -75,28 +69,9 @@ fn other_sessions_is_bounded_by_window_and_count() {
             format!("src-other-{n}|2608|project-x{n}/codex|09 handoff: Other {n} for ORB-30{n}.\n");
         one(&l, &row);
     }
-    source_in(
-        &l,
-        "src-ancient",
-        "2026-09-01T08:00:00Z",
-        "project-old",
-        "codex",
-        "[2026-09-01T09:00:00Z] handoff: Ancient for ORB-399.\n",
-    );
     let response = brief_empty(l, json!({"project": "project-a", "orchestrator": "claude"}));
-    let others = items(&response, "other_sessions");
-    assert_eq!(others.len(), 5, "{response}");
-    assert_eq!(section(&response, "other_sessions").unwrap()["total"], 7);
-    assert_eq!(
-        section(&response, "other_sessions").unwrap()["truncated"],
-        true
-    );
-    assert!(
-        others
-            .iter()
-            .all(|item| !item["text"].as_str().unwrap().contains("Ancient")),
-        "{response}"
-    );
+    assert!(section(&response, "other_sessions").is_none(), "{response}");
+    assert!(section(&response, "handoff").is_none(), "{response}");
 }
 
 fn globals_library() -> FakeLibrary {
@@ -112,51 +87,24 @@ fn globals_library() -> FakeLibrary {
 }
 
 #[test]
-fn global_handoffs_reach_every_project_until_they_expire_or_are_resolved() {
+fn stored_global_handoffs_reach_no_project() {
     for project in ["orbit-office", "orbit"] {
         let response = brief_at_empty(
             globals_library(),
             "2026-10-30T12:00:00Z",
             json!({"project": project, "orchestrator": "claude"}),
         );
-        // Before expiry both open globals reach both projects; resolved ones never do.
-        assert_eq!(
-            ids(&response, "global"),
-            ["src-a#L2", "src-a#L1"],
-            "{project}"
-        );
-        let lead = items(&response, "handoff");
-        assert!(
-            lead[0]["text"].as_str().unwrap().contains("next"),
-            "{response}"
-        );
-        // Globals never become a project thread's handoff or another session.
-        assert!(
-            items(&response, "other_sessions")
-                .iter()
-                .all(|i| !i["text"].as_str().unwrap().starts_with("(global"))
-        );
+        assert!(section(&response, "global").is_none(), "{response}");
+        assert!(section(&response, "handoff").is_none(), "{response}");
+        assert!(section(&response, "other_sessions").is_none(), "{response}");
     }
-    // After `until` passes it is left out; the brief without a project carries open globals too.
-    let response = brief_at_empty(
-        globals_library(),
-        "2026-10-31T00:00:00Z",
-        json!({"project": "orbit"}),
-    );
-    expect_ids(&response, "global|src-a#L1");
     let response = brief_at_empty(globals_library(), "2026-11-01T00:00:00Z", json!({}));
-    expect_ids(&response, "global|src-a#L1");
-    expect_ids(&response, "handoff|src-b#L3");
-    let global = &items(&response, "global")[0];
-    assert_eq!(
-        global["text"],
-        "(global) Upgrade orbit to 0.9 on every host."
-    );
-    assert_eq!(global["entry_kind"], "handoff");
+    assert!(section(&response, "global").is_none(), "{response}");
+    assert!(section(&response, "handoff").is_none(), "{response}");
 }
 
 #[test]
-fn project_handoff_leads_then_capped_globals_newest_first_with_a_cited_global_once() {
+fn stored_globals_are_never_listed_or_capped() {
     let l = FakeLibrary::initialized();
     let add = |spec: &str| one(&l, spec);
     let globals: String = (0..7)
@@ -170,44 +118,33 @@ fn project_handoff_leads_then_capped_globals_newest_first_with_a_cited_global_on
         l,
         json!({"project": "orbit-office", "orchestrator": "claude"}),
     );
-    expect_kinds_prefix(&response, "handoff,global");
-    expect_ids(&response, "handoff|src-p#L1");
-    // Newest first, capped at five; cited oldest stays, cited newest is not repeated.
-    expect_ids(
-        &response,
-        "global|src-g#L7,src-g#L6,src-g#L5,src-g#L4,src-g#L3,src-g#L1",
-    );
-    let global = section(&response, "global").unwrap();
-    assert_eq!(global["total"], 7);
-    assert_eq!(global["truncated"], true);
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "global").is_none(), "{response}");
 }
 
 #[test]
-fn session_start_mode_manual_lists_projects_and_auto_leads_with_the_project() {
+fn session_start_modes_list_no_legacy_projects() {
     let manual = mode_library("manual");
     write_office_orbit(&manual);
     let input = json!({"project": "orbit-office", "orchestrator": "claude", "session_start": true});
     let response = noon_brief(manual, input.clone());
-    expect_kinds_prefix(&response, "global,projects,since");
-    expect_ids(&response, "global|src-office#L2");
-    expect_ids(&response, "projects|orbit,orbit-office");
-    let project = &items(&response, "projects")[0];
-    assert_eq!(project["link"], "sources/2026/10/src-orbit/source.md#L1");
-    assert_eq!(project["time"], "2026-10-30T03:00:00Z");
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "global").is_none(), "{response}");
+    assert!(section(&response, "projects").is_none(), "{response}");
     let auto = FakeLibrary::initialized();
     write_office_orbit(&auto);
     let response = noon_brief(auto, input);
-    expect_kinds_prefix(&response, "handoff,global,other_sessions");
-    expect_ids(&response, "handoff|src-office#L1");
-    assert!(section(&response, "projects").is_none());
-    // Mode governs only the SessionStart brief: explicit request still gets its project.
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "projects").is_none(), "{response}");
+    // Mode governs only the SessionStart brief: explicit request likewise
+    // finds no handoff without an SCR.
     let manual = mode_library("manual");
     write_office_orbit(&manual);
     let response = noon_brief(
         manual,
         json!({"project": "orbit-office", "orchestrator": "claude"}),
     );
-    expect_ids(&response, "handoff|src-office#L1");
+    assert!(section(&response, "handoff").is_none(), "{response}");
 }
 
 #[test]
@@ -234,9 +171,11 @@ fn auto_without_a_project_falls_back_to_the_open_assignment_or_to_manual_output(
         ],
     );
     let input = json!({"orchestrator": "claude", "session_start": true, "task": "ORB-77"});
+    // The assignment fallback reads SCR Next citations only: a legacy
+    // handoff citing the task no longer names its project.
     let response = brief(&ports, input.clone());
-    expect_ids(&response, "handoff|src-orbit#L1");
-    assert!(section(&response, "projects").is_none());
+    assert!(section(&response, "handoff").is_none(), "{response}");
+    assert!(section(&response, "projects").is_none(), "{response}");
     assert_eq!(orbit.calls()[0].input["id"], "ORB-77");
     // A finished, unknown or unreadable assignment falls back to manual.
     for reply in [
@@ -252,7 +191,7 @@ fn auto_without_a_project_falls_back_to_the_open_assignment_or_to_manual_output(
             input.clone(),
         );
         assert!(section(&response, "handoff").is_none(), "{response}");
-        expect_ids(&response, "projects|orbit-office,orbit");
+        assert!(section(&response, "projects").is_none(), "{response}");
     }
     // No assignment at all: manual output, and no Orbit task lookup.
     let l = FakeLibrary::initialized();
@@ -263,7 +202,7 @@ fn auto_without_a_project_falls_back_to_the_open_assignment_or_to_manual_output(
         json!({"orchestrator": "claude", "session_start": true}),
     );
     assert!(section(&response, "handoff").is_none(), "{response}");
-    expect_ids(&response, "projects|orbit-office,orbit");
+    assert!(section(&response, "projects").is_none(), "{response}");
     assert_eq!(orbit.calls().len(), 1);
     // `task` is only the SessionStart fallback.
     let (ports, _) = at(FakeLibrary::initialized(), "2026-10-30T12:00:00Z", vec![]);
@@ -279,12 +218,9 @@ fn handoffs_view_returns_the_merged_handoff_or_the_projects_without_task_reads()
         &ports,
         json!({"view": "handoffs", "project": "orbit", "orchestrator": "claude"}),
     );
-    expect_kinds(&response, "handoff,global");
-    expect_ids(&response, "handoff|src-orbit#L1");
-    expect_ids(&response, "global|src-office#L2");
+    assert_eq!(response["output"], json!({"sections":[]}), "{response}");
     let response = brief(&ports, json!({"view": "handoffs"}));
-    expect_kinds(&response, "global,projects");
-    expect_ids(&response, "projects|orbit,orbit-office");
+    assert_eq!(response["output"], json!({"sections":[]}), "{response}");
     assert!(orbit.calls().is_empty(), "the handoff view reads no tasks");
     for input in [
         json!({"view": "handoffs", "session_start": true}),

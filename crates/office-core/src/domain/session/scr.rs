@@ -1,7 +1,6 @@
 //! The v2 SCR as a handoff (specs/sessions.md, "Scribe v2: the latest SCR
 //! is the handoff"): parse the Library's v2 SCR files, select the latest
-//! per scope and render one as a brief item. Legacy handoff entries stay
-//! the fallback for a scope with no SCR.
+//! per scope and render one as a brief item.
 
 use std::collections::BTreeMap;
 
@@ -108,7 +107,6 @@ impl ScrHandoff {
             by: None,
             structured_handoff: None,
             legacy: None,
-            listing: None,
         }
     }
 

@@ -11,12 +11,12 @@ use crate::domain::template::Template;
 
 use super::conversation::{Conversation, conversations};
 use super::handoff_sections::handoff_sections;
-use super::helpers::{cited_assignment, markdown, project_key, time_key};
+use super::helpers::{markdown, project_key, time_key};
 use super::item::{Brief, Item, Section};
 use super::scope::SessionContext;
+use super::scope::scoped_project;
 use super::scr;
 use super::tasks::{TaskInventory, task_sections};
-use super::threads::scoped_project;
 
 /// Assemble an all-or-nothing brief from complete, read-only port snapshots.
 /// Recent questions cover the ten most recently appended conversation sources;
@@ -44,15 +44,9 @@ pub fn assemble(
 }
 
 /// The project of an assignment: the project of the newest SCR whose Next
-/// cites `task`, else (the window) the normalized project of the newest
-/// conversation that recorded a project handoff citing it (the thread key
-/// of [`thread_handoffs`]). Orbit's task record carries no workspace path,
-/// so the Library is where the workspace is known.
-pub fn assignment_project(
-    sources: &[LibraryText],
-    scr_files: &[LibraryText],
-    task: &str,
-) -> Result<Option<String>> {
+/// cites `task`. Orbit's task record carries no workspace path, so the
+/// Library is where the workspace is known.
+pub fn assignment_project(scr_files: &[LibraryText], task: &str) -> Result<Option<String>> {
     for scr in &scr::parse(scr_files)? {
         if scr.next_cites(task)
             && let Some(project) = scr.project()
@@ -60,38 +54,18 @@ pub fn assignment_project(
             return Ok(Some(project));
         }
     }
-    let conversations = conversations(sources)?;
-    for conversation in &conversations {
-        if conversation.project.is_none() {
-            continue;
-        }
-        let cites_task = conversation.log.iter().any(|entry| {
-            entry.kind == "handoff"
-                && !conversation.globals.contains_key(&entry.line)
-                && cited_assignment(&entry.text).as_deref() == Some(task)
-        });
-        if cites_task {
-            return Ok(project_key(conversation.project.as_deref()));
-        }
-    }
     Ok(None)
 }
 
 /// The handoff view behind `/handoff`: with a project, its latest SCR
-/// (else its legacy thread handoff) then the global section; without one,
-/// the global section and the projects that have a handoff. No task or
-/// digest reads.
-pub fn handoffs(
-    sources: &[LibraryText],
-    scr_files: &[LibraryText],
-    context: &SessionContext,
-) -> Result<Brief> {
-    let conversations = conversations(sources)?;
+/// then the global section; without one, the global section and the
+/// projects that have a handoff. No task or digest reads.
+pub fn handoffs(scr_files: &[LibraryText], context: &SessionContext) -> Result<Brief> {
     let scrs = scr::parse(scr_files)?;
     let mut context = context.clone();
     context.manual = context.manual || scoped_project(&context).is_none();
     Ok(Brief {
-        sections: handoff_sections(&conversations, &scrs, &context, false)?,
+        sections: handoff_sections(&scrs, &context, false)?,
     })
 }
 
@@ -122,13 +96,10 @@ pub fn assemble_with_workspaces(
 }
 
 /// Assemble a brief for the current session. With a project, the `handoff`
-/// section is that project's latest SCR (a project with no SCR keeps its
-/// legacy thread handoff: its project, preferring its orchestrator),
-/// `global` lists the latest global SCR then the open legacy globals,
-/// `other_sessions` lists the project's other recent SCRs (or its legacy
-/// other threads), and `since` is measured from the newest conversation
-/// in that project. Without a project the newest project SCR leads, else
-/// the legacy single-conversation behaviour is kept, plus `global`; in
+/// section is that project's latest SCR, `global` is the latest global
+/// SCR, `other_sessions` lists the project's other recent SCRs, and
+/// `since` is measured from the newest conversation in that project.
+/// Without a project the newest project SCR leads, plus `global`; in
 /// manual mode there is no `handoff` or `other_sessions` and `projects`
 /// lists the projects with a handoff.
 #[allow(clippy::too_many_arguments)]
@@ -152,7 +123,7 @@ pub fn assemble_for_session(
             .find(|c| project_key(c.project.as_deref()).as_ref() == Some(wanted)),
         None => conversations.first(),
     };
-    let mut sections = handoff_sections(&conversations, &scrs, context, true)?;
+    let mut sections = handoff_sections(&scrs, context, true)?;
     sections.push(Section::new(
         "since",
         last.map(Conversation::reference).into_iter().collect(),
@@ -181,7 +152,6 @@ pub fn assemble_for_session(
                     by: None,
                     structured_handoff: None,
                     legacy: None,
-                    listing: None,
                 })
                 .collect(),
         ));
@@ -258,7 +228,6 @@ pub fn assemble_for_session(
                 by: None,
                 structured_handoff: None,
                 legacy: None,
-                listing: None,
             }],
         ));
     }
@@ -287,7 +256,6 @@ pub fn assemble_for_session(
                 by: None,
                 structured_handoff: None,
                 legacy: None,
-                listing: None,
             });
         }
     }

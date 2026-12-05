@@ -267,12 +267,12 @@ stay on disk, untouched. Office never writes, renames or deletes them,
 and does not index them as sources. Two read-only uses remain:
 
 - **The session brief.** `office.session-brief` still reads them as
-  handoffs, with its contract unchanged
-  ([sessions.md](./sessions.md#session-brief)): `view: list` returns the
-  latest SCR per project and global as cards beside the legacy handoff
-  entries, and the brief and handoffs views use the newest SCR per scope.
-  A new SCR written by `constellation-works/scribe` into the same layout
-  is read the same way.
+  handoffs ([sessions.md](./sessions.md#session-brief)): `view: list`
+  returns the latest SCR per project and global as cards, and the brief
+  and handoffs views use the newest SCR per scope as the handoff.
+  Handoff log entries no longer surface beside them. A new SCR written
+  by `constellation-works/scribe` into the same layout is read the same
+  way.
 - **Ledger refs.** Ledger entries written by the scribe keep their SCR
   `ref` and `source`; they stay valid evidence and precedent.
 
