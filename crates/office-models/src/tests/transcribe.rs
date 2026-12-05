@@ -10,7 +10,7 @@ use office_common::Sensitivity;
 use office_core::ports::{Models, TranscribeRequest, TranscriptChunk};
 use serde_json::Value;
 
-use super::{FakeServer, asr_reply, chat_reply, client, hosted_config};
+use super::lib::{FakeServer, asr_reply, chat_reply, client, hosted_config};
 
 struct Ffmpeg {
     directory: tempfile::TempDir,
@@ -288,7 +288,7 @@ fn routes_every_private_chunk_to_open_weights_with_configured_lengths() {
     let hosted = FakeServer::start(200, chat_reply("must not receive private audio"));
     let open = FakeServer::start(200, chat_reply("private"));
     let mut config = hosted_config(&hosted.base_url);
-    config.open_weights = Some(super::open_weights(&open.base_url));
+    config.open_weights = Some(super::lib::open_weights(&open.base_url));
     config.audio_splitter.ffmpeg_path = ffmpeg.executable.clone();
     config.audio_splitter.threshold_seconds = 30;
     config.audio_splitter.max_segment_seconds = 20;
@@ -304,7 +304,7 @@ fn routes_every_private_chunk_to_open_weights_with_configured_lengths() {
         &open,
         &[b"audio-0-20", b"audio-20-20", b"audio-40-5"],
         "Bearer test-open-weights-token",
-        super::PRIVATE_MODEL,
+        super::lib::PRIVATE_MODEL,
         "wav",
     );
     ffmpeg.assert_cleaned();
@@ -452,7 +452,7 @@ fn transcribes_long_private_mp3_recordings_as_mp3_under_each_alias() {
             (200, chat_reply("third")),
         ]);
         let mut config = hosted_config(&server.base_url);
-        config.open_weights = Some(super::open_weights(&server.base_url));
+        config.open_weights = Some(super::lib::open_weights(&server.base_url));
         config.audio_splitter.ffmpeg_path = ffmpeg.executable.clone();
         let adapter = client(config);
         let models: &dyn Models = &adapter;
@@ -467,7 +467,7 @@ fn transcribes_long_private_mp3_recordings_as_mp3_under_each_alias() {
             &server,
             &[b"audio-0-600", b"audio-600-600", b"audio-1200-300"],
             "Bearer test-open-weights-token",
-            super::PRIVATE_MODEL,
+            super::lib::PRIVATE_MODEL,
             "mp3",
         );
         let calls =
@@ -491,7 +491,7 @@ fn sends_short_private_mp3_audio_with_the_mp3_format() {
     let ffmpeg = Ffmpeg::new("exit 99");
     let server = FakeServer::start(200, chat_reply("unsplit"));
     let mut config = hosted_config(&server.base_url);
-    config.open_weights = Some(super::open_weights(&server.base_url));
+    config.open_weights = Some(super::lib::open_weights(&server.base_url));
     config.audio_splitter.ffmpeg_path = ffmpeg.executable.clone();
     let adapter = client(config);
     let models: &dyn Models = &adapter;
@@ -506,7 +506,7 @@ fn sends_short_private_mp3_audio_with_the_mp3_format() {
         &server,
         &[audio.as_slice()],
         "Bearer test-open-weights-token",
-        super::PRIVATE_MODEL,
+        super::lib::PRIVATE_MODEL,
         "mp3",
     );
     ffmpeg.assert_not_run();

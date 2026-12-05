@@ -5,7 +5,7 @@ use office_core::domain::endpoint::Capability;
 use office_core::ports::{ExtractRequest, Models};
 use serde_json::json;
 
-use super::{FakeServer, PRIVATE_MODEL, client, hosted_config, open_weights_with};
+use super::lib::{FakeServer, PRIVATE_MODEL, client, hosted_config, open_weights_with};
 
 fn reply(model: &str, content: &str) -> String {
     json!({"model": model, "choices": [{"message": {"content": content}}]}).to_string()
