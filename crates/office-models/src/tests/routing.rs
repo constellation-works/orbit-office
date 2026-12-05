@@ -6,7 +6,7 @@ use office_core::domain::endpoint::{Capability, EndpointKind};
 use office_core::ports::{ExtractRequest, ImageRequest, Models, TranscribeRequest};
 use serde_json::json;
 
-use super::{
+use super::lib::{
     FIXTURE_TOKEN, FakeServer, PRIVATE_MODEL, bound_hosted_key, bound_token, chat_reply, client,
     client_as_stored, hosted_config, open_weights, open_weights_with,
 };

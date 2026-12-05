@@ -1,6 +1,6 @@
 //! HTTP host policy, redirects and IPv6 endpoint handling.
 
-use super::{FakeServer, chat_reply, client, hosted_config, open_weights, receipt_schema};
+use super::lib::{FakeServer, chat_reply, client, hosted_config, open_weights, receipt_schema};
 use crate::http::{Destination, check_url, host_of, post_json};
 use office_common::Sensitivity;
 use office_core::ports::{ExtractRequest, Models};

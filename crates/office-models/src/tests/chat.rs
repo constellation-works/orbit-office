@@ -6,7 +6,7 @@ use office_core::ports::{
 };
 use serde_json::json;
 
-use super::{FakeServer, asr_reply, chat_reply, client, hosted_config};
+use super::lib::{FakeServer, asr_reply, chat_reply, client, hosted_config};
 
 #[test]
 fn digest_schema_accepts_the_shared_shape_and_refuses_wrong_claim_types() {
@@ -136,7 +136,7 @@ fn reads_speaker_turns_from_a_fenced_json_reply_on_the_private_route() {
     let content = "```json\n{\"text\":\"hello\",\"segments\":[{\"speaker\":\"Jane\",\"start_ms\":1000,\"end_ms\":2000,\"text\":\"hello\"}]}\n```";
     let server = FakeServer::start(200, chat_reply(content));
     let mut config = hosted_config(&server.base_url);
-    config.open_weights = Some(super::open_weights(&server.base_url));
+    config.open_weights = Some(super::lib::open_weights(&server.base_url));
     let models: &dyn Models = &client(config);
     let mut request = transcribe_request();
     request.sensitivity = Sensitivity::Private;
@@ -191,7 +191,7 @@ fn extracts_structured_json_on_the_hosted_endpoint() {
         .extract(&ExtractRequest {
             tier: office_core::ports::ModelTier::Standard,
             text: "receipt total 12.50".into(),
-            schema: super::receipt_schema(),
+            schema: super::lib::receipt_schema(),
             sensitivity: Sensitivity::Normal,
         })
         .expect("extract")
@@ -234,7 +234,7 @@ fn hosted_extraction_sends_a_non_strict_schema_and_still_validates_locally() {
 
 #[test]
 fn refuses_schema_violations_on_the_hosted_endpoint() {
-    super::assert_extraction_refuses_schema_violations(Sensitivity::Normal);
+    super::lib::assert_extraction_refuses_schema_violations(Sensitivity::Normal);
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn refuses_invalid_or_external_extraction_schemas_before_inference() {
     std::fs::write(&schema_file, r#"{"type":"object"}"#).expect("write schema fixture");
     let server = FakeServer::start(200, chat_reply(r#"{"total":"12.50"}"#));
     let mut config = hosted_config(&server.base_url);
-    config.open_weights = Some(super::open_weights(&server.base_url));
+    config.open_weights = Some(super::lib::open_weights(&server.base_url));
     let adapter = client(config);
     let models: &dyn Models = &adapter;
 

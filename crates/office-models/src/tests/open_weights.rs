@@ -4,20 +4,20 @@ use office_common::Sensitivity;
 use office_core::ports::{ExtractRequest, Models, TranscribeRequest};
 use serde_json::json;
 
-use super::{FakeServer, chat_reply, client, hosted_config};
+use super::lib::{FakeServer, chat_reply, client, hosted_config};
 
 #[test]
 fn extracts_through_the_open_weights_endpoint() {
     let open = FakeServer::start(200, chat_reply(r#"{"total":"9.99"}"#));
     let mut config = hosted_config("http://127.0.0.1:1/v1");
-    config.open_weights = Some(super::open_weights(&open.base_url));
+    config.open_weights = Some(super::lib::open_weights(&open.base_url));
     let models = client(config);
 
     let value = models
         .extract(&ExtractRequest {
             tier: office_core::ports::ModelTier::Standard,
             text: "private receipt total 9.99".into(),
-            schema: super::receipt_schema(),
+            schema: super::lib::receipt_schema(),
             sensitivity: Sensitivity::Private,
         })
         .expect("extract")
@@ -25,19 +25,19 @@ fn extracts_through_the_open_weights_endpoint() {
     assert_eq!(value, json!({"total": "9.99"}));
     let requests = open.requests();
     assert_eq!(requests.len(), 1);
-    assert!(requests[0].body.contains(super::PRIVATE_MODEL));
+    assert!(requests[0].body.contains(super::lib::PRIVATE_MODEL));
 }
 
 #[test]
 fn refuses_schema_violations_on_the_open_weights_endpoint() {
-    super::assert_extraction_refuses_schema_violations(Sensitivity::Private);
+    super::lib::assert_extraction_refuses_schema_violations(Sensitivity::Private);
 }
 
 #[test]
 fn transcribes_private_audio_through_the_open_weights_endpoint() {
     let open = FakeServer::start(200, chat_reply("private transcript"));
     let mut config = hosted_config("http://127.0.0.1:1/v1");
-    config.open_weights = Some(super::open_weights(&open.base_url));
+    config.open_weights = Some(super::lib::open_weights(&open.base_url));
     let models = client(config);
 
     let transcript = models
@@ -66,7 +66,7 @@ fn refuses_a_non_json_extraction_reply_from_the_open_weights_endpoint() {
     // must be refused rather than trusted as structured output.
     let open = FakeServer::start(200, chat_reply("the total is 9.99, probably"));
     let mut config = hosted_config("http://127.0.0.1:1/v1");
-    config.open_weights = Some(super::open_weights(&open.base_url));
+    config.open_weights = Some(super::lib::open_weights(&open.base_url));
     let models = client(config);
 
     let error = models
