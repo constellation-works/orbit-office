@@ -5,6 +5,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use office_common::process::{self, Cap};
+use office_core::environment::{HOME, LC_ALL, PATH, TMPDIR};
 
 use crate::{Error, Result};
 
@@ -20,15 +21,15 @@ pub(super) fn convert(bytes: &[u8]) -> Result<String> {
         .write_all(bytes)
         .map_err(|e| Error::io("write pinned PDF", input.path(), e))?;
     let mut command = Command::new("pdftotext");
-    process::env::allow(&mut command, &["PATH"]);
+    process::env::allow(&mut command, &[PATH.name()]);
     command
         .args(["-layout", "-enc", "UTF-8"])
         .arg(input.path())
         .arg("-")
         .current_dir(scratch.path())
-        .env("HOME", scratch.path())
-        .env("TMPDIR", scratch.path())
-        .env("LC_ALL", "C");
+        .env(HOME.name(), scratch.path())
+        .env(TMPDIR.name(), scratch.path())
+        .env(LC_ALL.name(), "C");
     let output = process::run_captured(
         command,
         PDF_DEADLINE,

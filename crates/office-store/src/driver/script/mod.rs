@@ -14,13 +14,14 @@ use office_core::Result;
 use office_core::domain::script::{
     ScriptBounds, ScriptError, ScriptExecution, ScriptFile, ScriptPreparation, ScriptResult,
 };
+use office_core::environment::{HOME, LANG, PATH, TMPDIR, TZ, UV_CACHE_DIR, UV_PYTHON_DOWNLOADS};
 use office_core::ports::ScriptRunner;
 use serde_json::json;
 
 // Must track install.sh's PYTHON_VERSION; PATH includes the install's python3.
 const PYTHON: &str = "3.12";
 const WEEK: Duration = Duration::from_secs(7 * 24 * 60 * 60);
-const SCRIPT_ENV_NAMES: [&str; 3] = ["PATH", "LANG", "TZ"];
+const SCRIPT_ENV_NAMES: [&str; 3] = [PATH.name(), LANG.name(), TZ.name()];
 const PREPARE_DEADLINE: Duration = Duration::from_secs(300);
 const PREPARE_LOG_CAP: usize = 1_048_576;
 
@@ -64,10 +65,10 @@ impl ScriptStore {
             .apply_from(&mut command, self.environment.iter().cloned());
         command
             .current_dir(cwd)
-            .env("HOME", cwd.join("home"))
-            .env("TMPDIR", cwd.join("tmp"))
-            .env("UV_CACHE_DIR", self.state.join("uv-cache"))
-            .env("UV_PYTHON_DOWNLOADS", "never");
+            .env(HOME.name(), cwd.join("home"))
+            .env(TMPDIR.name(), cwd.join("tmp"))
+            .env(UV_CACHE_DIR.name(), self.state.join("uv-cache"))
+            .env(UV_PYTHON_DOWNLOADS.name(), "never");
         command
     }
 

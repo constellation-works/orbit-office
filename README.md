@@ -71,6 +71,46 @@ Orbit plugin secret. Then it creates the `~/orbit` workspace and Library, regist
 agent CLI and opens the app at `http://localhost:4317`. Details:
 [install.md](docs/design/office/specs/install.md).
 
+## Environment
+
+Office reads these variables from the process that launches it. A child
+program receives only that program's allowlist, not the rest of the
+environment. No command flag overrides one of these variables. Library
+settings live in `.office/config.yaml` and are not listed here.
+
+<!-- env-table:start -->
+| Variable | Meaning | Default | Flag |
+|---|---|---|---|
+| `ORBIT_BIN` | Path of the `orbit` program Office calls. Unset uses `orbit` on `PATH`. | `orbit` on `PATH` | — |
+| `ORBIT_RUN_ID` | Prefix of a script run directory when Orbit supplies a safe id. Also forwarded to Orbit callbacks. | prefix `run-script` | — |
+| `PATH` | Directories searched for child programs (`orbit`, `git`, `gh`, `uv`, `ffmpeg`, `pdftotext`). | — | — |
+| `HOME` | Home directory. Forwarded to `gh`, shared-library git and Orbit callbacks when set. A `gh` call with it unset uses a scratch directory. | — | — |
+| `LANG` | Locale forwarded to scripts, shared-library git and Orbit callbacks when set. | — | — |
+| `LC_ALL` | Locale override forwarded to Orbit callbacks when set. | — | — |
+| `TMPDIR` | Temporary directory forwarded to Orbit callbacks when set. | — | — |
+| `TZ` | Time zone forwarded to scripts and Orbit callbacks when set. | — | — |
+| `XDG_CONFIG_HOME` | Config directory forwarded to `gh` so it can find its host and account. | — | — |
+| `GH_TOKEN` | Token forwarded to `gh` when set. Office does not record the value. | — | — |
+| `GH_HOST` | GitHub host forwarded to `gh` when set. | — | — |
+| `SSH_AUTH_SOCK` | SSH agent socket forwarded to shared-library git when set. | — | — |
+| `ORBIT_ROOT` | Orbit data root, forwarded to callbacks when set. | — | — |
+| `ORBIT_REGISTRY_ROOT` | Orbit registry root, forwarded to callbacks when set. | — | — |
+| `ORBIT_WORKSPACE` | Orbit workspace selector, forwarded to callbacks when set. | — | — |
+| `ORBIT_WORKTREE_ROOT` | Orbit worktree root, forwarded to callbacks when set. | — | — |
+| `ORBIT_MANAGED_RUN_CONTEXT` | Set when the caller is a managed Orbit run. Forwarded to callbacks when set. | — | — |
+| `ORBIT_AGENT_NAME` | Calling agent name, forwarded to callbacks when set. | — | — |
+| `ORBIT_AGENT_MODEL` | Calling agent model, forwarded to callbacks when set. | — | — |
+| `ORBIT_SESSION_ID` | Calling session id, forwarded to callbacks when set. | — | — |
+| `ORBIT_TASK_ID` | Calling task id, forwarded to callbacks when set. | — | — |
+| `ORBIT_ACTIVE_TASK_ID` | Active task id, forwarded to callbacks when set. | — | — |
+| `ORBIT_SCRATCH_DIR` | Orbit scratch directory, forwarded to callbacks when set. | — | — |
+| `ORBIT_STEP_INDEX` | Managed-run step index, forwarded to callbacks when set. | — | — |
+| `ORBIT_TASK_ACTOR_KIND` | Whether the caller is a person or an agent, forwarded to callbacks when set. | — | — |
+| `ORBIT_PLUGIN` | Plugin name for this call, forwarded to callbacks when set. | — | — |
+| `ORBIT_PLUGIN_CALLBACK_FD` | Descriptor Orbit opened for callback authentication. Forwarded by name; Office does not read the descriptor. | — | — |
+| `ORBIT_PLUGIN_BROKER` | Plugin broker address, forwarded to callbacks when set. | — | — |
+<!-- env-table:end -->
+
 Open your agent in `~/orbit` and talk to it: the `office-orchestrator` skill runs the
 office. To send agent to-dos to a repository, set `meetings.agent_workspace` to that
 Orbit workspace.

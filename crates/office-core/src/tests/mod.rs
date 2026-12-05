@@ -1,6 +1,7 @@
 mod decision_ingest;
 mod decisions;
 mod endpoint;
+mod environment;
 mod knowledge;
 mod proposal;
 mod protocol;

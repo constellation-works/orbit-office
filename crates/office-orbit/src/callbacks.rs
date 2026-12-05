@@ -6,6 +6,13 @@ use std::process::Command;
 use std::time::Duration;
 
 use office_common::process::{self, Cap};
+use office_core::environment::{
+    HOME, LANG, LC_ALL, ORBIT_ACTIVE_TASK_ID, ORBIT_AGENT_MODEL, ORBIT_AGENT_NAME,
+    ORBIT_MANAGED_RUN_CONTEXT, ORBIT_PLUGIN, ORBIT_PLUGIN_BROKER, ORBIT_PLUGIN_CALLBACK,
+    ORBIT_PLUGIN_CALLBACK_FD, ORBIT_REGISTRY_ROOT, ORBIT_ROOT, ORBIT_RUN_ID, ORBIT_SCRATCH_DIR,
+    ORBIT_SESSION_ID, ORBIT_STEP_INDEX, ORBIT_TASK_ACTOR_KIND, ORBIT_TASK_ID, ORBIT_WORKSPACE,
+    ORBIT_WORKTREE_ROOT, PATH, TMPDIR, TZ,
+};
 use office_core::ports::Orbit;
 use serde_json::{Map, Value};
 
@@ -39,29 +46,29 @@ pub const ORBIT_TOOLS: [&str; 15] = [
 /// operator override, claim token or ambient provider credential accidentally.
 /// The credential itself remains on the host's inherited descriptor.
 pub const CALLBACK_ENV_NAMES: &[&str] = &[
-    "HOME",
-    "PATH",
-    "LANG",
-    "LC_ALL",
-    "TMPDIR",
-    "TZ",
-    "ORBIT_ROOT",
-    "ORBIT_REGISTRY_ROOT",
-    "ORBIT_WORKSPACE",
-    "ORBIT_WORKTREE_ROOT",
-    "ORBIT_RUN_ID",
-    "ORBIT_MANAGED_RUN_CONTEXT",
-    "ORBIT_AGENT_NAME",
-    "ORBIT_AGENT_MODEL",
-    "ORBIT_SESSION_ID",
-    "ORBIT_TASK_ID",
-    "ORBIT_ACTIVE_TASK_ID",
-    "ORBIT_SCRATCH_DIR",
-    "ORBIT_STEP_INDEX",
-    "ORBIT_TASK_ACTOR_KIND",
-    "ORBIT_PLUGIN",
-    "ORBIT_PLUGIN_CALLBACK_FD",
-    "ORBIT_PLUGIN_BROKER",
+    HOME.name(),
+    PATH.name(),
+    LANG.name(),
+    LC_ALL.name(),
+    TMPDIR.name(),
+    TZ.name(),
+    ORBIT_ROOT.name(),
+    ORBIT_REGISTRY_ROOT.name(),
+    ORBIT_WORKSPACE.name(),
+    ORBIT_WORKTREE_ROOT.name(),
+    ORBIT_RUN_ID.name(),
+    ORBIT_MANAGED_RUN_CONTEXT.name(),
+    ORBIT_AGENT_NAME.name(),
+    ORBIT_AGENT_MODEL.name(),
+    ORBIT_SESSION_ID.name(),
+    ORBIT_TASK_ID.name(),
+    ORBIT_ACTIVE_TASK_ID.name(),
+    ORBIT_SCRATCH_DIR.name(),
+    ORBIT_STEP_INDEX.name(),
+    ORBIT_TASK_ACTOR_KIND.name(),
+    ORBIT_PLUGIN.name(),
+    ORBIT_PLUGIN_CALLBACK_FD.name(),
+    ORBIT_PLUGIN_BROKER.name(),
 ];
 
 /// Synchronous Orbit plugin callback adapter. Roots, executable and environment
@@ -115,7 +122,7 @@ impl OrbitCallbacks {
             .current_dir(&self.cwd)
             // Even without a descriptor, identify this as a callback attempt.
             // Orbit must refuse it rather than treat it as an ordinary user CLI.
-            .env("ORBIT_PLUGIN_CALLBACK", "descriptor-required")
+            .env(ORBIT_PLUGIN_CALLBACK.name(), "descriptor-required")
             .args(["tool", "run", tool, "--json", "--full", "--input"])
             .arg(Value::Object(input.clone()).to_string());
         // One artifact is bounded to 1 MiB by Orbit. JSON can expand each
