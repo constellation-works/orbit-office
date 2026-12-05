@@ -19,12 +19,6 @@ related_artifacts: [ORB-16585]
 
 # office — Overview
 
-The feature remains **building**: committed scope has landed, but the
-gateway-independent agent activity is still queued ([ORB-21451]),
-and app approval wiring is parked ([ORB-20363]). These open slices do not
-change the design's **Draft** status; whole-design owner approval remains
-unverified in the related tasks.
-
 Orbit Office is a distribution of Orbit: an app built on Orbit as its engine.
 The product combines the standalone app, the `office` and `gateway` component
 plugins, optional `cloudcli`, and an office workspace preset. Orbit supplies
@@ -116,20 +110,20 @@ Full contracts: [specs/library.md](./specs/library.md). Terms:
 
 | Concern | File | Task |
 |---|---|---|
-| System shape, dispatch, authority boundaries | [2_design.md](./2_design.md) | [ORB-16585]; dispatch [ORB-18725] done |
+| System shape, dispatch, authority boundaries | [2_design.md](./2_design.md) | [ORB-16585]; dispatch [ORB-18725] |
 | Library data model (sources, knowledge, artifacts, frictions) | [specs/library.md](./specs/library.md) | [ORB-16585] |
 | Plugin tool surface, definitions, config, permissions | [specs/plugin-surface.md](./specs/plugin-surface.md) | [ORB-16585] |
-| Library persistence (`office-store`, after `orbit-store`) | [specs/store.md](./specs/store.md) | [ORB-18709] done, [ORB-18710] done |
+| Library persistence (`office-store`, after `orbit-store`) | [specs/store.md](./specs/store.md) | [ORB-18709], [ORB-18710] |
 | Exec envelope contract | [specs/output-contract.md](./specs/output-contract.md) | [ORB-16585] |
-| Orchestrator skill, tools and guardrails | [specs/orchestrator.md](./specs/orchestrator.md) | [ORB-18720] done |
-| Proposals and their signals | [specs/proposals.md](./specs/proposals.md) | [ORB-18721] done, [ORB-18722] done |
-| Analytics and generated reviews | [specs/analytics-and-reviews.md](./specs/analytics-and-reviews.md) | [ORB-18724] done |
-| Web app screens and rules | [specs/web-app.md](./specs/web-app.md) | [ORB-18727] done, [ORB-18728] done, Agent work [ORB-19735] done and registered [ORB-19741] done, screen removed [ORB-21641]; screen rebuild [ORB-21345] done; Today deduplication [ORB-21452] done |
-| Calendar: local events and read-only sync, meeting prep, capture after the meeting | [specs/calendar.md](./specs/calendar.md) | [ORB-19191] done, [ORB-19192] done, [ORB-19193] done, [ORB-19194] done, [ORB-19195] done, [ORB-20246] done |
-| Shared library: `shareable` documents synced with one team repository | [specs/shared-library.md](./specs/shared-library.md) | [ORB-19417] done, [ORB-19418] done, [ORB-19419] done, [ORB-19421] done |
-| Selection sharing between app and agent CLI | [specs/selection-sharing.md](./specs/selection-sharing.md) | [ORB-18723] done |
-| Models and privacy routing | [specs/models-and-privacy.md](./specs/models-and-privacy.md) | [ORB-18712] done |
-| Office workspace preset and install | [specs/install.md](./specs/install.md) | [ORB-19197] done |
+| Orchestrator skill, tools and guardrails | [specs/orchestrator.md](./specs/orchestrator.md) | [ORB-18720] |
+| Proposals and their signals | [specs/proposals.md](./specs/proposals.md) | [ORB-18721], [ORB-18722] |
+| Analytics and generated reviews | [specs/analytics-and-reviews.md](./specs/analytics-and-reviews.md) | [ORB-18724] |
+| Web app screens and rules | [specs/web-app.md](./specs/web-app.md) | [ORB-18727], [ORB-18728], Agent work [ORB-19735], registered [ORB-19741], screen removed [ORB-21641]; screen rebuild [ORB-21345]; Today deduplication [ORB-21452] |
+| Calendar: local events and read-only sync, meeting prep, capture after the meeting | [specs/calendar.md](./specs/calendar.md) | [ORB-19191], [ORB-19192], [ORB-19193], [ORB-19194], [ORB-19195], [ORB-20246] |
+| Shared library: `shareable` documents synced with one team repository | [specs/shared-library.md](./specs/shared-library.md) | [ORB-19417], [ORB-19418], [ORB-19419], [ORB-19421] |
+| Selection sharing between app and agent CLI | [specs/selection-sharing.md](./specs/selection-sharing.md) | [ORB-18723] |
+| Models and privacy routing | [specs/models-and-privacy.md](./specs/models-and-privacy.md) | [ORB-18712] |
+| Office workspace preset and install | [specs/install.md](./specs/install.md) | [ORB-19197] |
 | Demo ground rules, script and build plan | [specs/delivery.md](./specs/delivery.md) | [ORB-16585] |
 | Directions beyond the event | [3_vision.md](./3_vision.md) | [ORB-16585] |
 
@@ -187,7 +181,7 @@ core.
 - [ORB-21345] — rebuilt the web app screens from the approved mocks.
 - [ORB-21452] — deduplicated Today digest needs by task id across repeated workspace listings.
 - [ORB-21641] — removed the Agent work screen; Today and To-dos show agent work.
-- [ORB-21451] — removes the agent activity's unconditional gateway dependency; approved in backlog.
-- [ORB-20363] — holds scoped app approval wiring; parked as someday.
+- [ORB-21451] — removes the agent activity's unconditional gateway dependency.
+- [ORB-20363] — holds scoped app approval wiring.
 
 > Resolve any task above with `orbit task show <ID>` or `git log --grep=<ID>`.

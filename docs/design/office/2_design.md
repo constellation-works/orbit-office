@@ -252,6 +252,12 @@ Plugin exports are validated with `orbit plugin validate` and
 - **Onboarding gap.** Orbit is a developer CLI. The demo shows no
   terminal, and the pitch needs an install story an office worker would
   accept; setup is one script ([specs/delivery.md](./specs/delivery.md)).
+- **Template note-store decisions are not in force.** The template's
+  note-store decisions (persistence module, one module per noun, audit
+  guard, `--json` alias, list envelope, store lock, store format registry,
+  owner-only store state, malformed-note handling, environment fallbacks)
+  were removed with the note domain. They return, rewritten for the office
+  domain, only when the feature they govern lands.
 
 ## Task References
 

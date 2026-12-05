@@ -474,7 +474,7 @@ never literal colours:
   rows; on a phone each row stacks and every cell carries its label.
 
 The approved mocks the screens follow are in
-[`../mocks/`](../mocks/) (`*.dc.html`, with `canvas.json`). Their data is
+[`../references/mocks/`](../references/mocks/) (`*.dc.html`, with `canvas.json`). Their data is
 illustrative: screens read live data and never copy it.
 
 ## Rules

@@ -2,7 +2,7 @@
  * Draw the To-dos screen. Your to-dos are plain words: their task id stays
  * in the close and schedule handlers and is never written into the page.
  * Agent to-dos filed from meetings show their Orbit task id, crew, state
- * and PR, as the approved mock does (docs/design/office/mocks/Todos.dc.html).
+ * and PR, as the approved mock does (docs/design/office/references/mocks/Todos.dc.html).
  */
 import type { AgentTodo, AgentTodos, AgentTodoState, TodoItem, TodoList } from "@orbit-office/contracts";
 
